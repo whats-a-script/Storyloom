@@ -1,2 +1,242 @@
 # Storyloom
-A local AI story adventure game. Play any world, scan your own stories into playable worlds, and keep live memory in an Obsidian vault. Runs on your PC with Ollama.
+
+An AI story adventure game that runs on your own PC. You type any action, the game rolls a die against your character's skills, and the storyteller writes what happens. The game's memory (characters, places, items, factions, a dated event log and the story so far) is a set of linked notes kept live in your Obsidian vault. Edit a note in Obsidian, save it, and the next turn uses your change.
+
+The storyteller runs on **Ollama**, on your own GPU, so play costs nothing. If the model is bigger than your GPU's memory, Ollama puts the rest in system RAM automatically. Claude can be used instead if you'd rather (see below).
+
+## What you need
+
+- Windows 10 or 11
+- **Node.js 22 or newer**: get the LTS version from https://nodejs.org
+- **Ollama**: get it from https://ollama.com
+- **Obsidian**, with a vault you want the notes in
+
+## Easy setup
+
+1. Right-click the zip, choose **Extract All**, and keep the folder somewhere permanent, for example `C:\Storyloom`. The folder you get has `setup.bat` and `server.js` right inside it.
+2. Double-click **`setup.bat`**.
+
+It walks you through everything and asks before installing anything: it checks for Node.js and Ollama and offers to install them with winget, suggests a model for your graphics card and downloads it, lets you pick your Obsidian vault, offers to set up scene pictures (optional, it asks first), saves `config.json`, offers a desktop shortcut, and starts Storyloom. Run it again any time to change the model or vault; steps that are done get skipped.
+
+If you'd rather run it from PowerShell, open PowerShell in this folder and run:
+```
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
+```
+The `-ExecutionPolicy Bypass` part lets this one script run without changing your PC's settings. Windows blocks scripts from downloaded zips by default, and `setup.bat` does the same thing for you.
+
+## Manual setup
+
+1. **Install Node.js** (the LTS installer, default options).
+2. **Install Ollama**, then open PowerShell and download a model:
+   ```
+   ollama pull llama3.1:8b
+   ```
+   See "Picking a model" below for bigger models if your GPU has more memory.
+3. **Unzip this folder** somewhere you'll keep it, for example `C:\Storyloom`.
+4. **Double-click `start.bat` once.** It creates `config.json` and starts the game, using a `vault` folder inside the Storyloom folder because it doesn't know your vault yet. Close the window.
+5. **Open `config.json` in Notepad** and set `vaultPath` to your vault folder. Use double backslashes, like this:
+   ```
+   "vaultPath": "C:\\Users\\Charles\\Documents\\Obsidian\\MyVault",
+   ```
+   If you pulled a different model, change `"model"` to match.
+6. **Double-click `start.bat` again** and open http://localhost:3000 in your browser.
+7. **On your phone:** connect to the same Wi-Fi as your PC and open the phone link shown in the Storyloom window (it ends in `?key=...`, which lets your phone in). If Windows asks whether Node.js may use the network, allow it on **private** networks.
+8. **In Obsidian**, open your vault. You'll see a `Storyloom` folder with a folder per story. Open its `Home` note and turn on the graph view to see the world.
+
+Keep the Storyloom window open while you play. Close it or press Ctrl+C to stop.
+
+## Picking a model
+
+Ollama loads as much of the model as fits into your GPU's memory (VRAM) and runs the rest from system RAM, which is slower. Roughly:
+
+| GPU memory | Model to try | Command |
+|---|---|---|
+| 6 to 8 GB | Llama 3.1 8B | `ollama pull llama3.1:8b` |
+| 12 GB | Mistral Nemo 12B | `ollama pull mistral-nemo` |
+| 16 GB | Qwen 2.5 14B | `ollama pull qwen2.5:14b` |
+| 24 GB | Gemma 2 27B or Qwen 2.5 32B | `ollama pull gemma2:27b` |
+
+**No graphics card?** Many laptops (a ThinkPad T14s, for example) only have graphics built into the processor, which Ollama can't use, so the model runs on the processor. There, small models are the way to go, and setup picks them for you:
+
+| Job | Model | Command |
+|---|---|---|
+| Storyteller | Llama 3.2 3B | `ollama pull llama3.2:3b` |
+| Story scanning | Qwen 2.5 1.5B (or 3B for a closer read) | `ollama pull qwen2.5:1.5b` |
+| Quick jobs | Llama 3.2 1B | `ollama pull llama3.2:1b` |
+
+Setup also lowers the context to 6144, sends a little less memory each turn, and sets `numThread` to your processor's core count on those PCs, which keeps turns quicker. Newer versions of Ollama can sometimes use built-in AMD graphics through Vulkan; setup loads the model once and tells you whether Ollama is using the graphics or the processor, and the small models work well either way. You can check where a model runs with `ollama ps`: the PROCESSOR column says GPU or CPU.
+
+**A model for each job.** The app menu has a Models section: the **Storyteller** writes the story and keeps the records, **Story scanning** reads stories you scan, and **Quick jobs** does the short rules check for each action (a tiny model is fine there). Changes apply from the next turn and are saved in `config.json` as `model`, `scanModel` and `helperModel`.
+
+Any model from https://ollama.com/library works. Bigger models write better stories but take longer per turn.
+
+Other settings under `"ai"`:
+- `numCtx`: how much text the model can read at once (8192 is a good start; raise it for long stories if your GPU has room).
+- `numGpu`: leave it `null` so Ollama decides. Set a number to force how many layers go on the GPU.
+- `numThread`: how many processor cores the model uses (`null` lets Ollama decide; setup sets it on PCs without a graphics card).
+- `keepAlive`: how long the model stays loaded between turns (`"30m"`), so turns stay fast.
+- `scanNumCtx` (4096) and `scanStepSeconds` (150): the context and the time limit for each step of a story scan (at least 300 when the model runs on the processor).
+- `jsonMaxTokens` and `storyMaxTokens`: caps on how much the model writes per step, so a step can never run on forever.
+- `scanBackend`: set to `"claude"` to scan stories with Claude instead (much faster on a PC without a graphics card; it needs the Claude option below and sends the story to Anthropic).
+
+## Playing
+
+- **Take a turn** by tapping one of the three suggestions or typing your own action. While the storyteller writes, the send button turns into **Cancel**: it stops the turn and nothing is saved.
+- **Look back** with **Previous turn**, **Next turn** and **Skip to turn** under the action box. Looking back shows one turn at a time; **Return to present** takes you back. The present view shows the last 30 turns, with a button to show them all.
+- **Load game from this turn:** while looking back, this starts a second playthrough that continues from that turn. The story you came from isn't changed, and both show on the home screen.
+- **Regenerate** rewrites the latest turn. You can keep the same action or change the action and the direction first. Earlier versions are kept: use the arrows on the turn ("Version 2 of 3") to read them, and **Use this version** to put one back.
+- **Undo last turn** takes the latest turn back completely.
+- **Storyteller mode** (in the menu) adds **Edit text** and **Secret info** to every turn. Edit text rewrites what happened (the old text is kept with the turn). Secret info shows the storyteller's hidden plan at that turn.
+- **Notes** (the pencil button) has two tabs. **Your notes** are just for you and are never sent to the AI. **For the storyteller AI** is sent with every turn. Both are also in `Notes.md` in your vault.
+
+## Saving, loading and exporting
+
+- **Save game** in the menu keeps a named save for good. **Load a save** lists your saves and the rolling backups.
+- **Ongoing games** goes back to the home screen, which lists every playthrough, newest first.
+- **Export story** saves one Markdown file with a `## Turn N` heading for each turn, in order. You can pick a range of turns and include each turn's secret info.
+- **Restart adventure** starts over with the same character (a backup is saved first; your notes and narrator settings stay).
+
+## Worlds and Add story (no rebuild needed)
+
+Every story world is a plain Markdown file in your vault, in `Storyloom/Worlds`. The first time Storyloom starts it puts the starter worlds there (The Drowned Names of Vael and the others) plus `_Template.md`.
+
+To add a new story, pick one of these:
+
+- In the app, press **Add story**. Paste a world file, load one from your PC (.md, .txt or .json), or press **Use the template** and fill it in. Then press **Add story** and it opens straight to character setup.
+- Or copy `_Template.md` in Obsidian, rename it, fill it in, and press **Refresh list** in the app.
+
+A world file has a few properties at the top (title, genre, tagline, skills, colors) and these sections: Setting, Opening, Objective, Victory, Defeat, Rules, Style, and Characters (one `### Name` per character, with a description, `- Skills: Stealth 3, Lore 2` and `- Items: rope, lantern`). Only the title, Setting and Characters are required. Any other `## Section` you add, like Magic or Factions, is passed to the storyteller as extra rules.
+
+If a file has a problem, the app shows which file and what is missing, and the other worlds still load. Files whose names start with `_` are ignored. **Remove** on a world card moves its file to `Storyloom/.storyloom-trash`; stories already started from it keep working.
+
+## Scanning a story
+
+You can turn a story you've written or saved (a long playthrough log works too) into a world to play. In **Add story**, load or paste the story (a .md or .txt file, plain prose is fine) and press **Scan story**. Choose how much to read and where play starts:
+
+- **The whole story** (the default) reads every part, in the background. It saves what it found after each part, so you can **Pause** and **Resume**, close Storyloom, or even restart the PC, and it carries on where it stopped. Scanning the same story again also carries on instead of starting over.
+- **Quick scan** reads 6 parts (the opening closely, then samples, always including the end) and shows the result straight away.
+- **Where the story stops** (the default) starts play right where the text ends. The story opens with the last passage of what you loaded, word for word (kept in the world file under "## Where the story stops"), the world's setting is that moment, and a story-so-far summary goes into the story's memory. Your first move picks up from there. **At the beginning** starts at the start of the story.
+
+While a whole-story scan runs, the home screen shows it under **Story scans**: the part it's on, the time so far and about how long is left. It reads the last parts first, so **Build the world now** can make a draft world (one that starts where the story stops) from what's been read so far; you can play that draft while the scan goes on, and the world is rebuilt when the scan finishes. The scan waits while the storyteller writes a turn, so playing and scanning don't slow each other down. **Rebuild** lets you switch a finished world between starting at the beginning and where the story stops, without reading the story again.
+
+What it found is written to `Storyloom/Scans/<title> (scan).md` in your vault as it goes: everyone in the story, places, groups, themes, how the world works, the story in brief and what happens part by part.
+
+The finished world has:
+
+- 2 to 4 playable characters (the main character first; for "where it stops", the people in the closing scenes).
+- Everyone else, plus the places and groups, as notes the story's memory starts with, so the storyteller can bring any of them back when they come up.
+- A short story timeline and, for "where it stops", the story so far.
+- Up to 3 tracked values suggested by the story, like money, a reputation or a quest stage (see "Tracked values, triggers and lore").
+
+How long it takes: a whole-story scan uses bigger parts (8,000 characters each). With a graphics card that holds the model, it reads two parts at a time. As a rough guide, a 1.2-million-character story is about 150 to 175 parts: with an 8B model on a 12 GB card like the RTX 3060, expect roughly 15 to 30 minutes; on a laptop processor with a 1.5B model, a few hours. The screen shows the real time left once a few parts are done.
+
+Small models sometimes send back an answer that's cut off, wrapped in extra words, or not quite in the right shape. Storyloom repairs those answers, and if one still can't be read it asks a shorter, simpler question about the same part. A part that's too slow gets one more try with a shorter piece. Only then is a part skipped. If the model runs on the processor, each step gets at least 5 minutes, and the scan switches to a small model you have (such as qwen2.5:1.5b) if your scanning model isn't set.
+
+Settings in config.json (in `ai`): `scanPartChars` (8000), `scanWholeCtx` (8192), `scanParallel` (2, used only when the model is fully on the graphics card).
+
+## Playing with or without an objective
+
+When you start a story, **Play with an objective** is on. Turn it off for free play: there's no goal and no win, and the story follows your lead (losing at 0 health still counts). You can switch in the side panel any time: **Play without an objective**, or **Add the world's objective** to bring one back. Storyloom remembers your last choice for new stories.
+
+## Goals that keep the story going
+
+With **Keep the story going** (on by default when you start a story), reaching your objective doesn't end the story. The storyteller marks the goal as reached, and a new goal grows out of the story's open threads: an unresolved conflict, a promise, a threat or something a character wants. The goals you've reached are listed in the side panel, and a secret goal stays secret until you find it. Losing (health at 0, or the world's defeat condition) still ends the story, and you can always choose Keep playing. You can turn it off when you start a story, or later in the side panel.
+
+## Tracked values, triggers and lore
+
+Worlds can have three extra sections, written in the world file (the template in Add story shows each one):
+
+- **Tracked**: values the game keeps, like gold, reputation, supplies or a quest stage. Each has a starting value, can be shown or hidden, and numbers can have a range. The storyteller updates them each turn, following each value's update rule; changes show under the turn and the values show in the side panel (hidden ones only in Storyteller mode).
+- **Triggers**: things that happen when conditions are met. A trigger can wait for a turn number, the start of the story, a situation the storyteller judges ("the player enters the mill"), a tracked value ("Gold at least 50"), a chance roll, the character you play, or other triggers having fired (or not). When it fires it can show a message, guide the next passage, add a hidden truth, change the objective, change tracked values (including dice, like "Gold - 1d6"), raise or lower a skill, offer choices, or end the story. Each fires once unless it says "Repeat: yes".
+- **Lore**: entries with keywords. The storyteller reads an entry only when one of its keywords comes up, so a world can hold a lot of background without slowing every turn.
+
+## Two PCs, one folder
+
+If the Storyloom folder syncs between computers (OneDrive, for example), each PC keeps its own settings in config.json under `profiles`, by the PC's name: its models, context size, threads, scan settings and pictures. Run setup.bat once on each PC. A PC with a graphics card gets a bigger model that also reads stories, an 8,192-token context and two-at-a-time scans; a PC without one gets small, fast models. Changes in the app's menu are saved for the PC you're on. Your stories and worlds are shared as before.
+
+## Secret objectives
+
+The objective starts secret: the storyteller knows it and leaves clues, and you find it as you play. The setup screen has a box to show it from the start instead, and the character panel has **Reveal objective** if you want to see it mid-story. It shows once the story ends either way. On your Obsidian Home note it reads "secret" until you reveal it. A world file can set `hide_objective: false` to show it by default. The objective is still written in the world file itself, so skip that section if you don't want spoilers.
+
+## Directing the story
+Directions have no word limit, and line breaks are kept, so you can write out a whole scene or a list of what should happen. Very long directions do take up more of the storyteller's context each turn.
+
+
+You can act, steer the story, or both in the same turn.
+
+- **Do:** type what your character does in the action box, as usual. Risky actions get a skill roll.
+- **Direct the story:** press **Direct the story** above the action box and write what should happen next, out of character, for example "a storm hits and the bridge collapses". The storyteller makes it happen with no roll. Leave the action box empty to only direct, or fill in both.
+- **Standing directions:** tick "Keep this as a standing direction" and the storyteller follows it every turn until you remove it, for example "the innkeeper is secretly a spy". They're listed in the Memory panel, where you can add or remove them, and on the story's Home note in Obsidian.
+- Directions show in the story as dashed bubbles, are marked in the event log, and are written into the session log in your vault as "Player direction".
+
+## Scene pictures (optional)
+
+Storyloom can draw a picture of the scene and show it above the passage. It uses a free image app on your own PC, not the internet: **ComfyUI** (the desktop app or the portable one), or **Automatic1111 / Forge** if you already use one of those.
+
+- **Setting up:** run `setup.bat` and say yes at the pictures step. It can install ComfyUI Desktop with winget, tells you which image model suits your graphics card (SDXL on 8 GB or more, a Stable Diffusion 1.5 model on smaller cards), and finds the app once it's running.
+- **When pictures are made:** in the app menu, under Scene pictures, pick **Off**, **Big moments** (the opening, key events and the ending) or **Every turn**. Any turn without a picture has a **Draw this scene** button.
+- **Where they go:** each picture is saved in the story's `Pictures` folder in your vault and shown in that day's session log in Obsidian.
+- **Art style:** a world file can set the look with `art:`, for example `art: "moody watercolor"`. The starter worlds each have one.
+- **Sharing the graphics card:** Ollama and the image app use the same card. On cards under 16 GB, setup turns on `unloadOllama`, which frees Ollama's memory before each picture; the next turn then takes a few seconds longer to start. If turns feel slow, use Big moments or a smaller storyteller model.
+- **If the image app isn't running:** the story carries on without the picture and shows a short note. Start ComfyUI and press Draw this scene.
+- Picture settings live under `images` in `config.json`: `backend` (comfyui, a1111 or none), `url`, `mode`, `width`, `height`, `steps`, `checkpoint` (leave empty to use the first model ComfyUI has) and `unloadOllama`.
+
+## The narrator
+
+Press the speaker button at the top of a story, or open the menu and pick **Narrator settings**.
+
+- **Narrator voice:** how the story is written. Pick the world's own style, or classic fantasy, grim and terse, cozy, humorous, noir, epic or horror. You can also tell it the story as "you" or with your character's name, and add a short note like "more dialogue". You choose this when you start a story, and you can change it any time. It's saved with the story.
+- **Read aloud:** reads each new passage out loud with a voice you pick, at the speed you pick. Play, Pause, Skip and Read again sit above the action box. It uses the voices built into your PC or phone, so it works offline. This setting is kept per device.
+- A world file can set its default voice with `narrator:` (world, fantasy, grim, cozy, humorous, noir, epic or horror) and `narration:` (second or third).
+
+If you want nicer voices later, a local voice engine like Piper could be added. It isn't built in yet.
+
+## How memory works
+
+- **Everything lives in your vault.** Each story folder has `Home`, `Summary` (older turns, folded down), `Memory` (every key event with its turn and in-game time), `Notes`, a `Turns` folder with one note per turn (`Turn 007` and so on), folders for `Characters`, `Places`, `Items` and `Factions`, and a `Log` note for each day you play. Notes link to each other with `[[links]]`.
+- **The game keeps it all in RAM while it runs** and only sends the AI what matters each turn: the story so far, the key events, and the notes in focus (the ones named in your action or the last few turns, plus what they link to). Other notes are listed by name only. This "paging" keeps turns fast even when the world gets big.
+- **Older turns get summarized** into `Summary`; the last few turns are sent word for word, and the key events in `Memory` are always sent.
+- **Your edits count.** Change a note's text, add your own sections (like `## Appearance`), create a new note in `Places`, or delete a note to make the game forget it. Storyloom picks up the change within a second of you saving. Edits made while Storyloom is closed are picked up the next time it opens.
+- `Home`, `Memory`, the `Turns` notes and the `Log` notes are rebuilt each turn (edit a turn's text in Storyloom with Storyteller mode). Edit the objective in Home's properties, and change an event's line in a Log note or add `· key event` to its heading to keep it for good.
+
+## The save plan
+
+Storyloom is built so a crash, a closed window or a power cut can't lose your story.
+
+1. **Each turn is written to a journal first.** The moment a turn finishes, it's appended to `.storyloom/journal.jsonl` in the story's folder and flushed to disk. From that point the turn is saved.
+2. **Then the snapshot and notes are updated with safe writes.** Every file is written to a temporary file, flushed, and then swapped in, so a file is never left half-written.
+3. **Backups roll automatically.** A full copy goes in `.storyloom/backups/` every 5 turns, the first time you open a story after starting Storyloom, and before any restart, restore or delete. The newest 30 are kept (change `"saves"` in `config.json`).
+4. **Recovery is automatic.** When a story opens, Storyloom rebuilds it from the journal. If the snapshot file is damaged it uses the journal, if the last journal line was cut off it keeps every complete turn before it, and if the journal is missing it uses the newest backup. It tells you when it had to recover.
+5. **Every turn's state is kept** in `.storyloom/states`, so you can load a new game from any turn or bring back an earlier version, even hundreds of turns back. Named saves from Save game are never pruned.
+6. **Nothing is deleted for good.** Deleting a story moves its folder to `Storyloom/.storyloom-trash`. Notes the game stops using move to `.storyloom/removed`. You can restore any backup from the game's menu, and restoring saves a backup of the current story first.
+7. **Undo is safe too.** Undo takes back what the last turn changed, but keeps edits you made in Obsidian or the app after that turn.
+
+The only thing that can be lost is a turn that was still being written when the PC went down; type the action again.
+
+**For copies off your PC:** keep your vault in OneDrive, use Obsidian Sync, or back up the vault folder now and then. The `.storyloom` folders inside each story hold the saves, so include them.
+
+## Using Claude instead of Ollama (optional)
+
+1. In the Storyloom folder, run `npm install @anthropic-ai/sdk`.
+2. Sign in: `ant auth login   # or set ANTHROPIC_API_KEY`. This uses an Anthropic Console account and is billed there, separately from a claude.ai plan.
+3. In `config.json`, set `"backend": "claude"`. It uses `claudeModel` (Claude Opus 5.5 by default) and turns on Anthropic's server-side fallback, so a declined request is retried on another model.
+
+## Trying it without any AI
+
+Set `"backend": "demo"` in `config.json` to check that everything works. The storyteller then writes canned text.
+
+## Files
+
+- `server.js`: the local server
+- `lib/engine.js`: rules, prompts, dice and memory paging
+- `lib/notes.js`: writes the Obsidian notes and reads your edits
+- `lib/store.js`: saving, backups, recovery and live file watching
+- `lib/ai.js`: Ollama, Claude and demo storytellers
+- `lib/images.js`: scene pictures from ComfyUI or Automatic1111 / Forge
+- `lib/worldfiles.js`: reads and writes the world files
+- `lib/scan.js`: scans a story and builds a world from it
+- `lib/scanjob.js`: whole-story scans in the background, with saved progress
+- `lib/rules.js`: tracked values, triggers and keyword lore
+- `public/index.html`: the play screen
+- `setup.ps1` and `setup.bat`: the guided setup
+- `start.bat`: starts Storyloom
