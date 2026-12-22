@@ -1,0 +1,45 @@
+{
+  "vaultPath": "C:\\Users\\YOUR-NAME\\Documents\\Obsidian\\MyVault",
+  "folder": "Storyloom",
+  "port": 3000,
+  "allowPhone": true,
+  "ai": {
+    "backend": "ollama",
+    "ollamaUrl": "http://127.0.0.1:11434",
+    "model": "llama3.1:8b",
+    "numCtx": 8192,
+    "numGpu": null,
+    "keepAlive": "30m",
+    "claudeModel": "claude-opus-5-5",
+    "claudeEffort": "medium",
+    "scanModel": "",
+    "scanNumCtx": 4096,
+    "scanStepSeconds": 150,
+    "jsonMaxTokens": 1500,
+    "storyMaxTokens": 1200,
+    "numThread": null,
+    "helperModel": ""
+  },
+  "memory": {
+    "notesInFocus": 12,
+    "keyEventsInPrompt": 20,
+    "recentTurnsWordForWord": 6,
+    "summarizeAfter": 10
+  },
+  "saves": {
+    "backupEveryTurns": 5,
+    "keepBackups": 30
+  },
+  "images": {
+    "backend": "none",
+    "url": "http://127.0.0.1:8000",
+    "mode": "key",
+    "width": 1024,
+    "height": 576,
+    "steps": 24,
+    "cfg": 6.5,
+    "checkpoint": "",
+    "unloadOllama": false,
+    "timeoutSec": 240
+  }
+}

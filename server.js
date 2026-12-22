@@ -1,0 +1,410 @@
+// Storyloom local server. Run with: node server.js   (or double-click start.bat)
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { clone, cleanName, TYPES, readJSON, atomicWrite } from './lib/util.js';
+import { IDEAS, normWorld, normNarrator, NARRATORS } from './lib/worlds.js';
+import { TEMPLATE } from './lib/worldfiles.js';
+import { scanStory } from './lib/scan.js';
+import { ScanJobs } from './lib/scanjob.js';
+import { createImages, picFile, picRe, MODES } from './lib/images.js';
+import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens } from './lib/engine.js';
+import { createAI, stopped } from './lib/ai.js';
+import { Store, unTurn } from './lib/store.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+if (+process.versions.node.split('.')[0] < 22) { console.error(`Storyloom needs Node.js 22 or newer. You have ${process.versions.node}. Get the LTS version from https://nodejs.org`); process.exit(1); }
+const say = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
+
+/* ---------- config ---------- */
+const cfgFile = process.env.STORYLOOM_CONFIG || path.join(here, 'config.json');
+if (!fs.existsSync(cfgFile)) { fs.copyFileSync(path.join(here, 'config.example.json'), cfgFile); say('Created config.json. Open it to set your Obsidian vault folder.'); }
+const raw = readJSON(cfgFile, null);
+if (!raw) { console.error('config.json is not valid JSON. Fix it or delete it to start fresh.'); process.exit(1); }
+const ex = readJSON(path.join(here, 'config.example.json'), {});
+// Settings for this computer. The app folder may sync between computers (OneDrive, for
+// example), so each computer keeps its own models and tuning under "profiles" in
+// config.json, keyed by its name. Anything not set there comes from the shared settings.
+const HOST = String(process.env.COMPUTERNAME || os.hostname() || 'this-pc').toUpperCase();
+const profKey = r => Object.keys(r?.profiles || {}).find(k => k.toUpperCase() === HOST);
+const prof = (profKey(raw) && raw.profiles[profKey(raw)]) || {};
+const cfg = { ...ex, ...raw, ...(prof.vaultPath ? { vaultPath: prof.vaultPath } : {}), ai: { ...ex.ai, ...raw.ai, ...prof.ai }, memory: { ...ex.memory, ...raw.memory, ...prof.memory }, saves: { ...ex.saves, ...raw.saves }, images: { ...ex.images, ...raw.images, ...prof.images } };
+delete cfg.profiles;
+if (raw.profiles && Object.keys(raw.profiles).length && !profKey(raw)) say(`This PC (${HOST}) has no settings of its own yet, so it uses the shared ones. Run setup.bat once on this PC so it gets models and tuning that fit it.`);
+function saveMine(fn) {
+  const now = readJSON(cfgFile, raw); now.profiles = now.profiles || {};
+  const k = profKey(now) || HOST; now.profiles[k] = now.profiles[k] || {}; fn(now.profiles[k]);
+  atomicWrite(cfgFile, JSON.stringify(now, null, 2));
+}
+if (!cfg.vaultPath || !fs.existsSync(cfg.vaultPath) || /YOUR-NAME/.test(cfg.vaultPath)) {
+  const fallback = path.join(here, 'vault');
+  say(`The vault folder in config.json wasn't found ("${cfg.vaultPath}"). Using ${fallback} for now; you can open that folder as a vault in Obsidian, or fix vaultPath and restart.`);
+  cfg.vaultPath = fallback; fs.mkdirSync(fallback, { recursive: true });
+}
+if (cfg.allowPhone && !raw.accessKey) { raw.accessKey = crypto.randomBytes(6).toString('hex'); atomicWrite(cfgFile, JSON.stringify(raw, null, 2)); }
+cfg.accessKey = raw.accessKey;
+
+let ai = createAI(cfg.ai);
+// When the image app turns up at another address (or for the first time), remember it for this PC.
+const images = createImages(cfg.images, cfg.ai, m => say(m), f => { cfg.images = { ...cfg.images, ...f }; saveMine(p => { p.images = { ...(cfg.images || {}), ...(p.images || {}), backend: f.backend, url: f.url, mode: f.mode }; }); });
+// Scanning can use another backend (for example "scanBackend": "claude" for speed on a PC without a graphics card).
+let scanAI = makeScanAI();
+function makeScanAI() { return cfg.ai.scanBackend && cfg.ai.scanBackend !== (cfg.ai.backend || 'ollama') ? createAI({ ...cfg.ai, backend: cfg.ai.scanBackend }) : ai; }
+// A model per job: the storyteller writes the story and keeps the records, scanning
+// reads stories, and quick jobs (the rules check) can use a tiny model.
+const modelInfo = async () => ({ model: cfg.ai.model, scanModel: cfg.ai.scanModel || '', helperModel: cfg.ai.helperModel || '', installed: ai.models ? await ai.models() : [] });
+const SMALL = ['qwen2.5:1.5b', 'qwen2.5:3b', 'llama3.2:3b', 'gemma3:4b', 'phi3.5', 'gemma2:2b', 'llama3.2:1b'];
+async function smallModel() {
+  if (!scanAI.models || cfg.ai.scanModel) return '';
+  const have = (await scanAI.models()).map(n => n.replace(/:latest$/, ''));
+  const main = String(cfg.ai.model || '').replace(/:latest$/, '');
+  if (SMALL.includes(main)) return '';
+  return SMALL.find(m => have.includes(m) || have.includes(m.replace(/:latest$/, ''))) || '';
+}
+const clients = new Set();
+const push = o => { for (const c of clients) c.write(`data: ${JSON.stringify(o)}\n\n`); };
+const store = new Store(cfg, { log: m => say(m), memory: id => push({ type: 'memory', gameId: id }) });
+store.seedWorlds();
+const watching = store.watch();
+// Whole-story scans run in the background, one at a time, and pause while a turn is written.
+const scans = new ScanJobs({
+  dir: path.join(store.root, '.storyloom-scans'), store, getAI: () => scanAI, log: m => say(m), push,
+  busy: () => [...store.entries.values()].some(e => e.busy),
+  beforeRun: async () => { if (images.enabled && await images.free()) say('Freed the image model\'s graphics memory for the scan.'); },
+  partSize: () => cfg.ai.scanPartChars || 8000,
+  opts: async () => ({ stepSec: cfg.ai.scanStepSeconds || 150, model: cfg.ai.scanModel || '', mainModel: cfg.ai.model, fallbackModel: await smallModel(), numCtx: cfg.ai.scanWholeCtx || 8192, parallel: cfg.ai.scanParallel ?? 2, gpu: scanAI.gpuShare ? name => scanAI.gpuShare(name) : null })
+});
+scans.kick();
+
+/* ---------- helpers ---------- */
+const pub = e => ({ game: { id: e.id, dir: e.dir, world: e.meta.world, char: e.meta.char, st: e.meta.st, createdAt: e.meta.createdAt, updatedAt: e.meta.updatedAt, parentId: e.meta.parentId || null, branchFrom: e.meta.branchFrom ?? null, approx: !!e.approx }, turns: e.turns, canUndo: store.canUndo(e), recovered: e.recovered || null, pics: Object.fromEntries(store.pics(e)), painting: [...(e.painting || [])], picError: e.picError || null });
+const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
+const fail = (res, code, msg) => send(res, code, { error: msg });
+function body(req, limit = 2e6) {
+  return new Promise((ok, no) => { let b = ''; req.on('data', c => { b += c; if (b.length > limit) { no(new Error(limit > 2e6 ? 'That story is too big to scan in one go (over 10 MB). Scan one part of it at a time.' : 'Request too large')); req.resume(); b = ''; } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch { no(new Error('Bad JSON')); } }); });
+}
+const isLocal = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+function allowed(req, url) {
+  if (isLocal(req)) return true;
+  if (!cfg.allowPhone) return false;
+  const k = req.headers['x-storyloom-key'] || url.searchParams.get('key') || '';
+  return k.length === cfg.accessKey.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(cfg.accessKey));
+}
+function sanitizeChar(world, c) {
+  const base = world.chars?.[0] || {};
+  const total = Math.max(...(world.chars || [base]).map(x => Object.values(x.skills || {}).reduce((a, b) => a + b, 0)), 9);
+  const skills = {}; for (const k of world.skills) skills[k] = Math.max(0, Math.min(5, Math.round(+c?.skills?.[k] || 0)));
+  if (Object.values(skills).reduce((a, b) => a + b, 0) > total) throw new Error('Too many skill points.');
+  const pick = world.chars.find(x => x.name === c?.pickName) || base;
+  return { name: cleanName(c?.name) || pick.name, desc: String(c?.desc || pick.desc || '').slice(0, 400), skills, items: (pick.items || []).slice(0, 6) };
+}
+const findWorld = w => store.worlds().find(x => x.id === w?.id) || null;
+
+/* ---------- a turn ---------- */
+async function runTurn(e, action, res, direct = null, keep = false, regen = false) {
+  res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive' });
+  const out = o => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(o)}\n\n`); };
+  const g = e.meta; e.busy = true; let committed = false, finished = false; const before = clone(g.st);
+  // Cancel: closing the request (the Cancel button) stops the AI and saves nothing.
+  const ac = new AbortController(); res.on('close', () => { if (!finished) ac.abort(); });
+  let replaced = null;
+  try {
+    store.pullEdits(e);
+    if (regen) {
+      replaced = e.turns.at(-1); if (!replaced) throw new Error('There is no turn to regenerate yet.');
+      const prev = e.turns.at(-2), prevSt = prev ? store.stateAt(e, prev) : clone(g.initial);
+      if (!prevSt) throw new Error('This turn was saved before regenerating was possible, so it can\'t be regenerated. Undo is still available for recent turns.');
+      e.turns.pop();
+      g.st = unTurn(prevSt, store.stateAt(e, replaced), g.st, replaced.n);
+      if (action === undefined) action = replaced.action;
+      if (direct === undefined) { direct = replaced.direct; keep = replaced.keep; }
+    }
+    if (g.st.ended && (action || direct)) throw new Error('This story has ended. Choose Keep playing to go on.');
+    if (!action && !direct && e.turns.length) throw new Error('Type an action, a direction for the story, or both.');
+    if (direct && keep) addPlot(g.st, direct, e.turns.length ? e.turns.at(-1).n + 1 : 0);
+    const n = e.turns.length ? e.turns.at(-1).n + 1 : 0;
+    let ev = null;
+    if (action) {
+      out({ type: 'status', text: 'Judging your action…' });
+      ev = resolve(g, await ai.json(judgePrompt(g, e.turns, action, cfg.memory, direct), ac.signal, { model: cfg.ai.helperModel || undefined }));
+      out({ type: 'judge', ev });
+    }
+    out({ type: 'status', text: 'The storyteller is writing…' });
+    // A world built from a story that starts where the story stops opens with the story's own
+    // last passage, word for word, so play picks up exactly where the uploaded text ends.
+    const resume = !action && !direct && !e.turns.length && g.world.resumeText;
+    let text;
+    if (resume) { text = g.world.resumeText; out({ type: 'text', text }); }
+    else text = (await ai.stream(narratePrompt(g, e.turns, action, ev, cfg.memory, direct), t => out({ type: 'text', text: t }), ac.signal, { maxTokens: storyTokens(g, cfg.ai) })).trim();
+    if (!text) throw new Error('The storyteller returned nothing. Try again.');
+    out({ type: 'status', text: 'Updating memory…' });
+    let j = null; try { j = await ai.json(statePrompt(g, action, ev, text, direct), ac.signal); } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
+    if (ac.signal.aborted) throw stopped();
+    const turn = { n, action: action || null, direct: direct || null, keep: !!(direct && keep), ev, text, ch: null, at: Date.now(), ...(resume ? { resumed: true } : {}) };
+    turn.ch = applyState(g, j, n, text); g.st.turn = n;
+    if (g.st.needGoal) {
+      out({ type: 'status', text: 'Goal reached. Choosing the next one…' });
+      let next = '';
+      try { const r = await ai.json(nextGoalPrompt(g, text.slice(-1500)), ac.signal, { maxTokens: 200 }); next = String(r?.objective || '').replace(/\s+/g, ' ').trim().slice(0, 200); } catch (err) { if (ac.signal.aborted) throw stopped(); say('Could not choose the next goal:', err.message); }
+      g.st.objective = next || 'Follow the story\'s open threads and see where they lead.'; delete g.st.needGoal;
+      if (turn.ch.goal) turn.ch.goal.next = g.st.objective;
+    }
+    if (j && typeof j.picture === 'string' && j.picture.trim()) turn.pic = j.picture.replace(/\s+/g, ' ').trim().slice(0, 400);
+    if (j && typeof j.secret === 'string' && j.secret.trim()) turn.secret = j.secret.trim().slice(0, 600);
+    if (direct) { const lg = g.st.mem.events.findLast(x => x.n === n); if (lg) lg.direct = direct; }
+    if (replaced) turn.versions = [...(replaced.versions || []), versionOf(replaced)].slice(-5);
+    store.commitTurn(e, turn); committed = true;
+    out({ type: 'done', ...pub(e), turn });
+  } catch (err) {
+    if (!committed) { g.st = before; if (replaced && e.turns.at(-1) !== replaced) e.turns.push(replaced); }
+    if (err.cancelled || ac.signal.aborted) say('Turn cancelled. Nothing was saved.');
+    else say('Turn failed:', err.message);
+    out({ type: 'error', message: err.cancelled || ac.signal.aborted ? 'Turn cancelled. Nothing was saved.' : err.message || 'Something went wrong.', cancelled: !!(err.cancelled || ac.signal.aborted) });
+  } finally {
+    finished = true; e.busy = false; res.end();
+    if (e.pending) { e.pending = false; store.onExternal(e.dir); }
+    if (committed) { summarize(e); const t = e.turns.at(-1); if (images.wants({ ...t, ended: e.meta.st.ended }, e.meta.st.mem.events.findLast(x => x.n === t.n)?.key)) paint(e, t); }
+  }
+}
+// An earlier version of a turn, kept when you regenerate. Its game state stays in the states folder.
+const versionOf = t => ({ action: t.action, direct: t.direct, keep: t.keep, ev: t.ev, text: t.text, ch: t.ch, secret: t.secret, pic: t.pic, at: t.at, edits: t.edits });
+
+// Put an earlier version of the latest turn back, keeping edits made since.
+function useVersion(e, k) {
+  const cur = e.turns.at(-1), v = cur?.versions?.[k]; if (!v) throw new Error('That version was not found.');
+  const vSt = store.stateFile(e, cur.n, v.at), curSt = store.stateAt(e, cur);
+  if (!vSt) throw new Error('That version\'s saved state is missing, so it can\'t be put back.');
+  const g = e.meta, n = cur.n;
+  const st = unTurn(vSt, curSt, g.st, n);
+  st.mem.events = [...st.mem.events.filter(x => x.n !== n), ...vSt.mem.events.filter(x => x.n === n)].sort((a, b) => a.n - b.n);
+  for (const key of ['health', 'inv', 'location', 'time', 'objective', 'goals', 'secret', 'sugg', 'ended', 'turn']) if (JSON.stringify(g.st[key]) === JSON.stringify(curSt?.[key])) st[key] = clone(vSt[key]);
+  const turn = { ...clone(v), n, versions: [...cur.versions.filter((_, i) => i !== k), versionOf(cur)].slice(-5) };
+  e.turns.pop(); g.st = st; store.commitTurn(e, turn, { keepAt: true });
+}
+
+// Export story: one Markdown file, a "## Turn N" heading per turn, in order.
+function exportStory(e, { secret = false, from = null, to = null } = {}) {
+  const g = e.meta, lo = from == null || from === '' ? -Infinity : +from, hi = to == null || to === '' ? Infinity : +to;
+  const s = g.st, objective = s.hideObj && !s.ended ? '(secret)' : s.objective;
+  let md = `# ${g.world.title}\n\n*${g.char.name}, turns ${Math.max(lo, e.turns[0]?.n ?? 0)} to ${Math.min(hi, e.turns.at(-1)?.n ?? 0)}. Exported ${new Date().toLocaleString()} from Storyloom.*\n\n## Background\n\n${g.world.background}\n\n## Character\n\n**${g.char.name}.** ${g.char.desc}\n\nSkills: ${Object.entries(g.char.skills).map(([k, v]) => `${k} ${v}`).join(', ')}\n\nObjective: ${objective}\n`;
+  for (const t of e.turns) {
+    if (t.n < lo || t.n > hi) continue;
+    md += `\n## Turn ${t.n}\n\n`;
+    if (t.direct) md += `> Direction${t.keep ? ' (standing)' : ''}: ${t.direct}\n\n`;
+    if (t.action) md += `*${t.action.replace(/\*/g, '')}*\n\n`;
+    md += `${t.text.trim()}\n`;
+    if (secret && t.secret) md += `\n> Secret info: ${t.secret}\n`;
+  }
+  return md;
+}
+
+// One picture at a time, so the graphics card isn't asked for two at once.
+let paintQueue = Promise.resolve();
+function paint(e, t) {
+  e.painting = e.painting || new Set(); if (e.painting.has(t.n)) return;
+  e.painting.add(t.n); e.picError = null; push({ type: 'picture', gameId: e.id, n: t.n, state: 'start' });
+  paintQueue = paintQueue.then(async () => {
+    try {
+      if (!e.turns.some(x => x.n === t.n && x.at === t.at)) return;
+      await images.make(e.meta.world, t.pic || t.text.slice(0, 300), path.join(store.picDir(e), picFile(t.n, t.at)));
+      store.writeNotes(e);
+    } catch (err) { e.picError = err.message; }
+    finally { e.painting.delete(t.n); push({ type: 'picture', gameId: e.id, n: t.n, state: 'done' }); }
+  });
+}
+
+async function summarize(e) {
+  const s = e.meta.st, last = e.turns.at(-1)?.n || 0;
+  if (e.summing || last - s.sumThrough <= (cfg.memory.summarizeAfter || 10)) return;
+  const upto = last - 5, fold = e.turns.filter(t => t.n > s.sumThrough && t.n <= upto); if (!fold.length) return;
+  e.summing = true;
+  try {
+    const txt = (await ai.text(summaryPrompt(e.meta, fold))).trim();
+    if (txt && !e.busy) { e.meta.st.summary = txt.slice(0, 3000); e.meta.st.sumThrough = upto; store.commitMem(e); push({ type: 'memory', gameId: e.id }); }
+  } catch (err) { say('Summary skipped:', err.message); }
+  e.summing = false;
+}
+
+// Directions have no word limit. Line breaks are kept; only a runaway paste (over 50,000 characters) is cut.
+const cleanDir = v => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 50000);
+function addPlot(s, text, n) {
+  text = cleanDir(text); if (!text) throw new Error('Write the direction first.');
+  s.plot = s.plot || [];
+  if (s.plot.some(p => p.text.toLowerCase() === text.toLowerCase())) return;
+  if (s.plot.length >= 12) throw new Error('You already have 12 standing directions. Remove one first.');
+  s.plot.push({ id: 'p' + crypto.randomBytes(3).toString('hex'), text, n });
+}
+function memoryOp(e, b) {
+  const s = e.meta.st, m = s.mem;
+  if (b.op === 'summary') s.summary = String(b.text || '').slice(0, 3000);
+  else if (b.op === 'key') { const ev = m.events.find(x => x.n === +b.n); if (ev) ev.key = !!b.on; }
+  else if (b.op === 'delEnt') { const k = m.ents.findIndex(x => x.name === b.name); if (k >= 0) m.ents.splice(k, 1); }
+  else if (b.op === 'putEnt') {
+    const name = cleanName(b.name); if (!name) throw new Error('A note needs a name.');
+    const type = TYPES.includes(b.type) ? b.type : 'character', note = String(b.note || '').trim().slice(0, 300);
+    const cur = b.old ? m.ents.find(x => x.name === b.old) : null;
+    const clash = m.ents.find(x => x.name.toLowerCase() === name.toLowerCase() && x !== cur);
+    if (clash) throw new Error(`There is already a note called ${clash.name}.`);
+    if (cur) Object.assign(cur, { name, type, note }); else m.ents.push({ name, type, note, links: [], extra: '', first: s.turn, last: s.turn });
+  } else if (b.op === 'keepPlaying') { s.ended = null; s.endedKept = true; }
+  else if (b.op === 'narrator') s.narrator = normNarrator(b, e.meta.world);
+  else if (b.op === 'notes') { s.notes = { mine: String(b.mine ?? s.notes?.mine ?? '').slice(0, 8000), ai: String(b.ai ?? s.notes?.ai ?? '').slice(0, 8000) }; }
+  else if (b.op === 'revealObj') s.hideObj = false;
+  else if (b.op === 'hideObj') s.hideObj = true;
+  else if (b.op === 'objMode') {
+    if (b.mode === 'none') { s.noObj = true; s.objective = ''; s.goals = { on: false, done: s.goals?.done || [] }; }
+    else { s.noObj = false; if (!s.objective) s.objective = e.meta.world.objective; s.hideObj = b.mode === 'secret'; }
+  }
+  else if (b.op === 'goals') { s.goals = { on: !!b.on, done: s.goals?.done || [] }; if (b.on && s.ended === 'victory') { s.ended = null; s.endedKept = false; } }
+  else if (b.op === 'plotAdd') addPlot(s, b.text, s.turn);
+  else if (b.op === 'plotDel') s.plot = (s.plot || []).filter(p => p.id !== b.id);
+  else throw new Error('Unknown change.');
+  store.commitMem(e);
+}
+
+/* ---------- routes ---------- */
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  try {
+    if (!url.pathname.startsWith('/api/')) {
+      const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+      if (!/^[\w.-]+$/.test(file)) return fail(res, 404, 'Not found');
+      const abs = path.join(here, 'public', file);
+      if (!fs.existsSync(abs)) return fail(res, 404, 'Not found');
+      const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' }[path.extname(abs)] || 'application/octet-stream';
+      res.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-cache' }); return fs.createReadStream(abs).pipe(res);
+    }
+    if (!allowed(req, url)) return fail(res, 401, 'This device needs the access link shown in the Storyloom window on your PC.');
+    const p = url.pathname.split('/').filter(Boolean).slice(1), M = req.method;
+
+    if (p[0] === 'events') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' }); res.write(': hi\n\n');
+      clients.add(res); const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+      req.on('close', () => { clearInterval(ping); clients.delete(res); }); return;
+    }
+    if (p[0] === 'state' && M === 'GET') {
+      return send(res, 200, { info: { backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: { enabled: images.enabled, backend: images.backend, mode: images.mode, ...(await images.health()) }, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
+    }
+    if (p[0] === 'settings' && M === 'POST') {
+      const b = await body(req);
+      if (b.imageMode !== undefined) {
+        if (!MODES.includes(b.imageMode)) return fail(res, 400, 'Unknown picture setting.');
+        if (!images.enabled && b.imageMode !== 'off') return fail(res, 400, 'Pictures need an image generator such as ComfyUI. Run setup.bat again and say yes to pictures, or see the README.');
+        images.mode = b.imageMode; saveMine(p => { p.images = { ...(p.images || {}), mode: b.imageMode }; });
+      }
+      if (b.models && typeof b.models === 'object') {
+        const ok = v => typeof v === 'string' && (v === '' || /^[\w.:\/-]{1,80}$/.test(v));
+        const m = b.models; if (![m.model, m.scanModel, m.helperModel].every(v => v === undefined || ok(v))) return fail(res, 400, 'That model name is not valid.');
+        if (m.model === '') return fail(res, 400, 'Choose a storyteller model.');
+        for (const k of ['model', 'scanModel', 'helperModel']) if (m[k] !== undefined) cfg.ai[k] = m[k];
+        saveMine(p => { p.ai = { ...(p.ai || {}), model: cfg.ai.model, scanModel: cfg.ai.scanModel || '', helperModel: cfg.ai.helperModel || '' }; });
+        ai = createAI(cfg.ai); scanAI = makeScanAI();
+        say(`Models: storyteller ${cfg.ai.model}, scanning ${cfg.ai.scanModel || 'same as storyteller'}, quick jobs ${cfg.ai.helperModel || 'same as storyteller'}.`);
+        return send(res, 200, { models: await modelInfo() });
+      }
+      return send(res, 200, { mode: images.mode });
+    }
+    if (p[0] === 'pictures' && p[1] === 'test' && M === 'POST') {
+      const file = path.join(store.root, '.storyloom-test.png'); try { fs.rmSync(file, { force: true }); } catch {}
+      say('Testing pictures...');
+      const r = await images.test(file);
+      if (r.ok) { r.image = 'data:image/png;base64,' + fs.readFileSync(file).toString('base64'); try { fs.rmSync(file, { force: true }); } catch {} }
+      say(r.ok ? `Test picture made in ${r.seconds}s with ${r.model || 'the image app'} at ${r.url}.` : 'Test picture failed: ' + r.error);
+      return send(res, 200, { ...r, enabled: images.enabled, health: await images.health() });
+    }
+    if (p[0] === 'scans') {
+      if (!p[1] && M === 'GET') return send(res, 200, { jobs: scans.list() });
+      if (!p[1] && M === 'POST') { const b = await body(req, 10e6); return send(res, 200, scans.create(b.text, { name: b.name, start: b.start })); }
+      const j = p[1] && scans.get(p[1]); if (!j) return fail(res, 404, 'That scan was not found.');
+      if (M === 'DELETE' && !p[2]) { scans.remove(j.id); return send(res, 200, { ok: true }); }
+      if (M === 'POST' && p[2] === 'pause') return send(res, 200, { job: scans.pause(j.id) });
+      if (M === 'POST' && p[2] === 'resume') return send(res, 200, { job: scans.resume(j.id) });
+      if (M === 'POST' && p[2] === 'build') { const b = await body(req); return send(res, 200, { job: scans.build(j.id, b.start) }); }
+    }
+    if (p[0] === 'worlds') {
+      if (p[1] === 'template' && M === 'GET') return send(res, 200, { text: TEMPLATE });
+      if (p[1] === 'scan' && M === 'POST') {
+        const b = await body(req, 10e6);
+        res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive' });
+        const ac = new AbortController(); let done = false, last = null;
+        const out = o => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(o)}\n\n`); };
+        res.on('close', () => { if (!done) { ac.abort(); say('Scan cancelled.'); } });
+        // A heartbeat every few seconds keeps the time counting on screen during a slow step.
+        const beat = setInterval(() => { if (last) out({ type: 'status', ...last, elapsed: Date.now() - last.at + last.elapsed }); }, 4000);
+        const quick = b.quick !== false;
+        say(`Scanning a story (${Math.round(String(b.text || '').length / 1000)}k characters, ${quick ? 'quick scan' : 'full scan'})...`);
+        if (images.enabled && await images.free()) say('Freed the image model\'s graphics memory for the scan.');
+        try {
+          const r = await scanStory(scanAI, b.text, { name: String(b.name || '').slice(0, 80), signal: ac.signal, stepSec: cfg.ai.scanStepSeconds || 150, log: m => say(m), quick, model: cfg.ai.scanModel || '', numCtx: cfg.ai.scanNumCtx || 4096, gpu: scanAI.gpuShare ? name => scanAI.gpuShare(name) : null, mainModel: cfg.ai.model, fallbackModel: await smallModel(), start: b.start === 'end' ? 'end' : 'beginning', onStatus: s => { last = { ...s, at: Date.now() }; out({ type: 'status', ...s }); } });
+          say(`Scanned a story in ${r.seconds}s: ${r.world.title}, ${r.world.chars.length} playable characters, ${r.parts} part${r.parts > 1 ? 's' : ''}${r.sampled ? ` sampled from ${r.total}` : ''}${r.skipped.length ? `, ${r.skipped.length} skipped (${r.skipWhy})` : ''}.`);
+          out({ type: 'done', md: r.md, title: r.world.title, chars: r.world.chars.map(c => c.name), cast: r.notes.characters.map(c => c.name), themes: r.notes.themes, places: r.notes.places.map(p => p.name), sampled: r.sampled, parts: r.parts, total: r.total, skipped: r.skipped, skipWhy: r.skipWhy, seconds: r.seconds, warn: r.warn, start: r.start });
+        } catch (err) { if (!ac.signal.aborted) { say('Scan failed:', err.message); out({ type: 'error', message: err.message }); } }
+        finally { done = true; clearInterval(beat); res.end(); }
+        return;
+      }
+      if (p[1] === 'import' && M === 'POST') { const b = await body(req); return send(res, 200, store.importWorld(b.text)); }
+      if (!p[1] && M === 'POST') { const b = await body(req); const idea = String(b.idea || '').trim().slice(0, 400); if (!idea) return fail(res, 400, 'Describe the world first.'); return send(res, 200, store.saveWorld(normWorld(await ai.json(worldPrompt(idea))))); }
+      if (M === 'DELETE' && p[1]) { store.deleteWorld(p[1]); return send(res, 200, { ok: true }); }
+    }
+    if (p[0] === 'games') {
+      if (!p[1] && M === 'POST') {
+        const b = await body(req); const w = findWorld(b.world); if (!w) return fail(res, 400, 'That world was not found.');
+        const e = store.create(w, sanitizeChar(w, b.char), b.narrator ? normNarrator(b.narrator, w) : null, typeof b.hideObj === 'boolean' ? b.hideObj : null); if (b.goals === false || b.objMode === 'none') { for (const st of [e.meta.st, e.meta.initial]) { st.goals.on = false; if (b.objMode === 'none') { st.noObj = true; st.objective = ''; } } store.snapshot(e); } return send(res, 200, pub(e));
+      }
+      const e = p[1] && store.get(p[1]); if (!e) return fail(res, 404, 'That story was not found.');
+      if (!p[2] && M === 'GET') return send(res, 200, pub(e));
+      if (!p[2] && M === 'DELETE') { if (e.busy) return fail(res, 409, 'Wait for the turn to finish.'); store.remove(e); return send(res, 200, { ok: true }); }
+      if (e.busy && M !== 'GET') return fail(res, 409, 'The storyteller is still working on the last turn.');
+      if (p[2] === 'turn' && M === 'POST') { const b = await body(req); const dir = b.direct ? cleanDir(b.direct) || null : null; return runTurn(e, b.action ? String(b.action).trim().slice(0, 600) || null : null, res, dir || null, !!b.keep); }
+      if (p[2] === 'regenerate' && M === 'POST') {
+        const b = await body(req);
+        const act = 'action' in b ? (b.action ? String(b.action).trim().slice(0, 600) || null : null) : undefined;
+        const dir = 'direct' in b ? (b.direct ? cleanDir(b.direct) || null : null) : undefined;
+        return runTurn(e, act, res, dir, !!b.keep, true);
+      }
+      if (p[2] === 'version' && M === 'POST') { useVersion(e, +(await body(req)).k); return send(res, 200, pub(e)); }
+      if (p[2] === 'edit' && M === 'POST') { const b = await body(req); store.editTurn(e, +b.n, b.text); return send(res, 200, pub(e)); }
+      if (p[2] === 'branch' && M === 'POST') { const e2 = store.branch(e, +(await body(req)).n); say(`Started a new playthrough from turn ${e2.meta.branchFrom} of "${e.dir}".`); return send(res, 200, pub(e2)); }
+      if (p[2] === 'save' && M === 'POST') { const name = String((await body(req)).name || '').trim().slice(0, 60) || `Turn ${e.meta.st.turn}`; store.backup(e, 'save', name); return send(res, 200, { backups: store.backups(e) }); }
+      if (p[2] === 'undo' && M === 'POST') { store.undo(e); return send(res, 200, pub(e)); }
+      if (p[2] === 'restart' && M === 'POST') { store.restart(e); return send(res, 200, pub(e)); }
+      if (p[2] === 'memory' && M === 'POST') { memoryOp(e, await body(req)); return send(res, 200, pub(e)); }
+      if (p[2] === 'pictures' && p[3] && M === 'GET') {
+        const f = decodeURIComponent(p[3]); if (!picRe.test(f)) return fail(res, 404, 'Not found');
+        const abs = path.join(store.picDir(e), f); if (!fs.existsSync(abs)) return fail(res, 404, 'Not found');
+        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, max-age=86400' }); return fs.createReadStream(abs).pipe(res);
+      }
+      if (p[2] === 'picture' && M === 'POST') {
+        if (!images.enabled) return fail(res, 400, 'Pictures need an image generator such as ComfyUI. Run setup.bat again and say yes to pictures, or see the README.');
+        const n = +(await body(req)).n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
+        paint(e, t); return send(res, 200, pub(e));
+      }
+      if (p[2] === 'export' && M === 'GET') {
+        const md = exportStory(e, { secret: url.searchParams.get('secret') === '1', from: url.searchParams.get('from'), to: url.searchParams.get('to') });
+        const name = `${e.meta.world.title} - ${e.meta.char.name}.md`.replace(/[\\/:*?"<>|]/g, '');
+        res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'no-store' });
+        return res.end(md);
+      }
+      if (p[2] === 'backups' && M === 'GET') return send(res, 200, { backups: store.backups(e) });
+      if (p[2] === 'restore' && M === 'POST') { store.restore(e, String((await body(req)).file || '')); return send(res, 200, pub(e)); }
+    }
+    fail(res, 404, 'Not found');
+  } catch (err) {
+    say('Error:', err.message);
+    if (!res.headersSent) fail(res, 400, err.message || 'Something went wrong.'); else res.end();
+  }
+});
+
+const host = cfg.allowPhone ? '0.0.0.0' : '127.0.0.1';
+server.listen(cfg.port || 3000, host, async () => {
+  const port = server.address().port;
+  console.log(`\n  Storyloom is running.\n\n  On this PC:   http://localhost:${port}`);
+  if (cfg.allowPhone) for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) console.log(`  On your phone (same Wi-Fi): http://${a.address}:${port}/?key=${cfg.accessKey}`);
+  console.log(`\n  Notes are saved in: ${store.root}`);
+  const h = await ai.health(); console.log(`  Storyteller: ${ai.name} (${ai.model}) - ${h.note}`);
+  console.log(`  Live note watching: ${watching ? 'on' : 'off'}\n\n  Keep this window open while you play. Close it or press Ctrl+C to stop.\n`);
+});
+server.on('error', err => { console.error(err.code === 'EADDRINUSE' ? `Port ${cfg.port} is busy. Is Storyloom already running? Change "port" in config.json to use another.` : err.message); process.exit(1); });

@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Storyloom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Literata:opsz,wght@7..72,400;7..72,600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f1fb,#16111e);--panel:light-dark(#ffffff,#211a2c);--panel2:light-dark(#ebe5f6,#2b2238);
+--ink:light-dark(#1f1830,#efe9f7);--muted:light-dark(#5d5470,#b3a8c6);--line:light-dark(#d9d0ea,#3a3049);
+--acc:light-dark(#d23e3a,#ff7a63);--w:var(--acc);
+--ok:light-dark(#137480,#5cc9d3);--mid:light-dark(#a35f00,#f2b452);--bad:light-dark(#b8283f,#ff7088);
+--title:"Fraunces",Georgia,serif;--story:"Literata",Georgia,serif;--ui:"DM Sans",system-ui,sans-serif;
+--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--ui);overflow-x:clip}
+[hidden]{display:none!important}
+h1,h2,h3{font-family:var(--title);font-weight:650;line-height:1.08;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--w);outline-offset:2px}
+.btn{min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:700}
+.btn.pri{background:var(--w);border-color:var(--w);color:#fff}
+.btn.pri:disabled{opacity:.55;cursor:default}
+.btn.ghost{background:transparent}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px;border-radius:10px}
+.icon{width:44px;height:44px;border-radius:12px;border:0;background:transparent;display:grid;place-items:center;flex:none}
+.icon svg{width:22px;height:22px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+input[type=text],textarea,select{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
+textarea{resize:vertical;line-height:1.45}
+label{font-weight:700;font-size:14px;display:block;margin:0 0 6px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* home */
+.top{display:flex;align-items:center;gap:10px;padding:calc(10px + var(--safe-t)) 16px 10px;max-width:1240px;margin:0 auto}
+.brand{font-family:var(--title);font-size:24px;font-weight:650;display:flex;gap:8px;align-items:center}
+.brand svg{width:30px;height:30px}
+.hero{position:relative;min-height:min(56vh,520px);display:flex;align-items:flex-end;color:#fff;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(10,6,16,.82))}
+.hero .wrap{position:relative;z-index:1;width:100%;padding-bottom:28px}
+.hero h1{font-size:clamp(34px,7vw,52px);max-width:16ch}
+.hero p{max-width:56ch;margin:10px 0 18px;font-size:17px;color:#f1ecf7}
+.eyebrow{font-size:14px;font-weight:700;color:#ffe3d6;margin-bottom:8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+section.block{padding:30px 0 6px}
+section.block h2{font-size:30px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.card .cv{position:relative;aspect-ratio:2/1}
+.card .bd{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card h3{font-size:22px}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.card .bd .row{margin-top:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:3px 9px;border-radius:99px;background:var(--panel2);color:var(--ink)}
+.story-row{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px}
+.story-row .th{position:relative;width:72px;height:56px;border-radius:10px;overflow:hidden}
+.story-row b{display:block;font-family:var(--title);font-size:18px}
+.make{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:12px}
+.ideas{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.ideas button{flex:none}
+footer{padding:30px 16px calc(30px + var(--safe-b));text-align:center}
+/* setup */
+.banner{position:relative;height:min(34vh,300px);overflow:hidden;color:#fff;display:flex;align-items:flex-end}
+.banner::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,6,16,.35),transparent 30%,rgba(10,6,16,.8))}
+.banner .wrap{position:relative;z-index:1;width:100%;padding-bottom:18px}
+.banner .back{position:absolute;z-index:2;top:calc(8px + var(--safe-t));left:8px;color:#fff}
+.banner h1{font-size:clamp(30px,6vw,46px)}
+.setup{display:grid;gap:22px;padding:20px 16px calc(110px + var(--safe-b));max-width:860px;margin:0 auto}
+.intro{font-family:var(--story);font-size:17px}
+.obj{border-left:4px solid var(--w);padding:6px 0 6px 12px;font-weight:500}
+.picks{display:grid;gap:10px}
+.pick{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px 14px}
+.pick[aria-checked=true]{border-color:var(--w)}
+.pick .dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);margin-top:3px}
+.pick[aria-checked=true] .dot{border:6px solid var(--w)}
+.pick b{font-family:var(--title);font-size:19px}
+.pick p{margin:2px 0 6px;color:var(--muted);font-size:15px}
+.skills{display:grid;gap:8px}
+.sk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.sk .nm{font-weight:700}
+.sk .lv{font-size:13px;color:var(--muted)}
+.pips{display:flex;gap:4px}
+.pips i{width:12px;height:12px;border-radius:3px;background:var(--panel2);border:1px solid var(--line)}
+.pips i.on{background:var(--w);border-color:var(--w)}
+.adj{display:flex;align-items:center;gap:6px}
+.adj button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:20px;font-weight:700}
+.adj button:disabled{opacity:.35}
+.pts{font-weight:700}
+.tmsg{margin:8px 0;padding:8px 12px;border-left:3px solid var(--w,var(--acc,#888));font-style:italic}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + var(--safe-b));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);z-index:5}
+.bar .in{max-width:860px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.bar .btn.pri{flex:1}
+/* play */
+.phead{position:sticky;top:0;z-index:6;color:#fff;overflow:hidden}
+.phead .in{position:relative;z-index:1;display:flex;align-items:center;gap:4px;padding:calc(6px + var(--safe-t)) 6px 6px;max-width:1240px;margin:0 auto}
+.phead::after{content:"";position:absolute;inset:0;background:rgba(12,8,20,.5)}
+.phead .ttl{flex:1;padding:0 4px}
+.phead .ttl b{display:block;font-family:var(--title);font-size:19px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phead .ttl span{font-size:13px;opacity:.9;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phead .icon{color:#fff}
+.layout{max-width:1240px;margin:0 auto}
+.col{display:flex;flex-direction:column;min-height:calc(100dvh - 58px)}
+#feed{padding:16px 16px 8px;display:grid;gap:16px;max-width:760px;width:100%;margin:0 auto}
+.icard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.icard h2{font-size:24px;margin-bottom:6px}
+.you{justify-self:end;max-width:88%;background:var(--w);color:#fff;padding:10px 14px;border-radius:18px 18px 4px 18px;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere}
+.check{display:flex;gap:12px;align-items:center;background:var(--panel2);border-radius:14px;padding:10px 12px;font-size:15px}
+.check .die{width:44px;height:44px;flex:none}
+.check .die svg{width:44px;height:44px}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;color:#fff;background:var(--muted);margin-left:4px;vertical-align:1px}
+.o-success .pill,.o-trivial .pill{background:var(--ok)}
+.o-partial .pill{background:var(--mid)}
+.o-failure .pill,.o-impossible .pill{background:var(--bad)}
+.narr{font-family:var(--story);font-size:17.5px;line-height:1.65}
+.narr p{margin:0 0 .8em}
+.narr p:last-child{margin-bottom:0}
+.changes{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.changes span{font-size:13px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.changes .gain{color:var(--ok);border-color:currentColor}
+.changes .loss{color:var(--bad);border-color:currentColor}
+.status{font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--w);animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.err{background:color-mix(in srgb,var(--bad) 12%,var(--panel));border:1px solid var(--bad);border-radius:14px;padding:12px 14px;font-size:15px}
+.ended{text-align:center;border:2px solid var(--w)}
+.composer{position:sticky;bottom:0;margin-top:auto;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:8px 12px calc(10px + var(--safe-b));z-index:4}
+.composer .in{max-width:760px;margin:0 auto;display:grid;gap:8px}
+.sugg{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+.sugg::-webkit-scrollbar{display:none}
+.sugg button{flex:none;min-height:38px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:14px;max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.entry{display:flex;gap:8px;align-items:flex-end}
+.dirbox{display:grid;gap:6px;border:1px dashed var(--w);border-radius:14px;padding:10px}
+.dirbox textarea{min-height:44px;resize:vertical;border-radius:10px}
+.you.dir{background:none;color:var(--ink);border:1.5px dashed var(--w);font-style:italic}
+.you.dir b{font-style:normal;color:var(--w)}
+.hist{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;font-size:14px}
+.hist button{border:1px solid var(--line,rgba(127,127,127,.35));background:none;color:var(--ink);border-radius:999px;min-height:34px;padding:4px 12px;font-weight:700}
+.hist button.pri{border-color:var(--w);color:var(--w)}
+.hist button:disabled{opacity:.4}
+.viewing .entry,.viewing #sugg,.viewing #dirBox,.viewing .tools,.viewing .nbar{display:none!important}
+.thead{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);flex-wrap:wrap}
+.ttools{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ttools button,.vers button{border:0;background:none;color:var(--muted);font-weight:700;min-height:30px;padding:2px 6px}
+.ttools button:disabled{opacity:.35}
+.vers{display:inline-flex;align-items:center;gap:2px}
+.pic{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;display:block;background:var(--panel)}
+.picwait{aspect-ratio:16/9;border-radius:16px;border:1.5px dashed var(--w);display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted)}
+.drawb{justify-self:start;border:0;background:none;color:var(--muted);font-weight:700;font-size:14px;min-height:32px;padding:4px 0}
+.entry textarea{min-height:48px;max-height:140px;resize:none;border-radius:14px}
+.send{width:48px;height:48px;flex:none;border-radius:14px;border:0;background:var(--w);color:#fff;display:grid;place-items:center}
+.send:disabled{opacity:.5}
+.send svg{width:22px;height:22px}
+.tools{display:flex;gap:8px;justify-content:flex-end;font-size:14px}
+.tools button{border:0;background:none;color:var(--muted);min-height:32px;padding:4px 6px;font-weight:700}
+.tools button:disabled{opacity:.4}
+.nbar{display:flex;gap:6px;align-items:center;justify-content:flex-start;font-size:14px;color:var(--muted)}
+.nbar button{border:1px solid var(--line,rgba(127,127,127,.35));background:none;color:var(--ink);border-radius:999px;min-height:32px;padding:4px 12px;font-weight:700}
+.nbar .lbl{margin-right:auto;font-weight:700}
+/* panel */
+#panel{position:fixed;left:0;right:0;bottom:0;max-height:82dvh;background:var(--panel);border-radius:20px 20px 0 0;z-index:20;transform:translateY(105%);transition:transform .25s ease;display:flex;flex-direction:column;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+#panel.open{transform:none}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:19}
+.ptabs{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center}
+.ptabs button.t{flex:1;min-height:40px;border-radius:10px;border:0;background:transparent;font-weight:700;color:var(--muted)}
+.ptabs button.t[aria-selected=true]{background:var(--panel2);color:var(--ink)}
+.pbody{overflow-y:auto;padding:16px 16px calc(20px + var(--safe-b));display:grid;gap:18px}
+.pbody h3{font-size:18px;margin-bottom:8px}
+.hp{height:14px;border-radius:99px;background:var(--panel2);overflow:hidden}
+.hp i{display:block;height:100%;background:var(--w);border-radius:99px}
+.list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.list li{display:flex;gap:8px;align-items:flex-start;background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:15px}
+.list li span{flex:1}
+.list li button{border:0;background:none;color:var(--muted);min-width:32px;min-height:32px;font-size:18px;line-height:1}
+.addrow{display:flex;gap:8px;margin-top:8px}
+.addrow input{flex:1}
+.secret{font-style:italic;background:var(--panel2);border-radius:10px;padding:10px;font-size:15px}
+.switch{display:flex;gap:10px;align-items:center;font-weight:500;font-size:15px}
+.switch input{width:22px;height:22px;accent-color:var(--w)}
+.obs{display:flex;gap:8px;flex-wrap:wrap}
+.list li small{display:block;color:var(--muted);font-size:13px}
+.list li .ed{font-size:14px;font-weight:700;min-width:44px}
+.list li .star{color:var(--w)}
+@media(min-width:1000px){
+ .layout.withpanel{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:0}
+ .layout.withpanel #panel{position:sticky;top:58px;height:calc(100dvh - 58px);max-height:none;transform:none;border-radius:0;border-left:1px solid var(--line);box-shadow:none;transition:none;z-index:1}
+ .layout.withpanel #scrim{display:none!important}
+ .ptabs .close{display:none}
+}
+/* modal */
+#modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
+#modal .box{background:var(--panel);border-radius:20px;padding:20px;width:min(440px,100%);display:grid;gap:14px;max-height:90dvh;overflow:auto}
+#modal h2{font-size:26px}
+.radio{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:12px}
+.radio input{margin-top:4px;width:20px;height:20px;accent-color:var(--w)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="home" class="view">
+  <div class="top">
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="4" width="28" height="24" rx="6" fill="var(--acc)"/><path d="M8 20c4-8 8 4 16-6M8 13c5 6 9-6 16 4" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>Storyloom</div>
+  </div>
+  <div class="hero" id="hero"></div>
+  <div class="wrap">
+    <section class="block" id="mineSec" hidden>
+      <h2>Your stories</h2>
+      <div id="mine"></div>
+    </section>
+    <section class="block" id="scanSec" hidden>
+      <h2>Story scans</h2>
+      <div id="scanList" style="display:grid;gap:10px"></div>
+    </section>
+    <section class="block">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="margin:0">Choose a world</h2><div class="row"><button class="btn sm" id="refreshW">Refresh list</button><button class="btn sm pri" id="addStory">Add story</button></div></div>
+      <div id="wErr"></div>
+      <div class="grid" id="worlds"></div>
+      <p class="small muted" id="wFolder"></p>
+    </section>
+    <section class="block">
+      <h2>Make your own world</h2>
+      <div class="make">
+        <div>
+          <label for="idea">Describe a world in a sentence or two</label>
+          <textarea id="idea" rows="3" placeholder="A floating city of sky-whalers where the last whale has gone missing"></textarea>
+        </div>
+        <div class="ideas" id="ideas"></div>
+        <div class="row"><button class="btn pri" id="gen">Create world</button><span class="small muted" id="genStatus"></span></div>
+      </div>
+    </section>
+  </div>
+  <footer class="small muted" id="foot">Connecting to Storyloom…</footer>
+</div>
+
+<div id="setup" class="view" hidden>
+  <div class="banner" id="sBanner"></div>
+  <div class="setup">
+    <div class="intro" id="sIntro"></div>
+    <div class="obj" id="sObj"></div><label class="switch small" style="margin-top:8px"><input type="checkbox" id="sObjOn" checked> Play with an objective</label><span id="sObjOpts" style="display:grid"><label class="switch small" style="margin-top:6px"><input type="checkbox" id="sHide"> Keep the objective secret, and find it as I play</label><label class="switch small" style="margin-top:6px"><input type="checkbox" id="sGoals" checked> Keep the story going: when I reach a goal, a new one grows out of the story instead of the story ending</label></span>
+    <div>
+      <h2 style="font-size:26px;margin-bottom:12px">Choose your character</h2>
+      <div class="picks" id="picks" role="radiogroup" aria-label="Characters"></div>
+    </div>
+    <div class="icard" style="display:grid;gap:14px">
+      <h2 style="font-size:22px">Make them yours</h2>
+      <div><label for="cName">Name</label><input type="text" id="cName" maxlength="40"></div>
+      <div><label for="cDesc">Description</label><textarea id="cDesc" rows="3" maxlength="400"></textarea></div>
+      <div>
+        <div class="row" style="justify-content:space-between;margin-bottom:8px"><label style="margin:0">Skills</label><span class="small"><span class="pts" id="pts">0</span> points left to place</span></div>
+        <div class="skills" id="cSkills"></div>
+      </div>
+    </div>
+    <div class="icard" style="display:grid;gap:14px">
+      <h2 style="font-size:22px">Narrator</h2>
+      <div><label for="sNar">Narrator voice</label><select id="sNar"></select></div>
+      <div><label for="sLen">How much each turn tells</label><select id="sLen"><option value="short">Short (about 130 words)</option><option value="medium" selected>In-depth (about 280 words)</option><option value="long">Long (about 450 words)</option><option value="epic">Very long (about 700 words)</option></select></div>
+      <div><label for="sPer">Tell the story as</label><select id="sPer"><option value="second">You (second person)</option><option value="third">Your character's name (third person)</option></select></div>
+      <div><label for="sNote">Extra note for the narrator (optional)</label><input type="text" id="sNote" maxlength="300" placeholder="For example: more dialogue, keep it under 120 words"></div>
+    </div>
+  </div>
+  <div class="bar"><div class="in"><button class="btn ghost" id="sBack">Back</button><button class="btn pri" id="begin">Begin adventure</button></div></div>
+</div>
+
+<div id="play" class="view" hidden>
+  <header class="phead" id="pHead">
+    <div id="pScene"></div>
+    <div class="in">
+      <button class="icon" id="pHome" aria-label="Back to worlds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="ttl"><b id="pTitle"></b><span id="pSub"></span></div>
+      <button class="icon" id="pVoice" aria-label="Narrator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+      <button class="icon" id="pNotes" aria-label="Notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
+      <button class="icon" id="pChar" aria-label="Character sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-7 8-7s7 2 8 7"/></svg></button>
+      <button class="icon" id="pMem" aria-label="Story memory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h7"/></svg></button>
+      <button class="icon" id="pMenu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+    </div>
+  </header>
+  <div class="layout" id="layout">
+    <div class="col">
+      <div id="feed" aria-live="polite"></div>
+      <div class="composer">
+        <div class="in">
+          <div class="nbar" id="nBar" hidden><span class="lbl" id="nLbl">Narrator</span><button type="button" id="nPlay">Pause</button><button type="button" id="nSkip">Skip</button><button type="button" id="nAgain">Read again</button></div>
+          <div class="tools"><button id="dirTog" type="button" aria-expanded="false" style="margin-right:auto">Direct the story</button><button id="undo">Undo last turn</button><button id="retry">Regenerate</button></div>
+          <div class="dirbox" id="dirBox" hidden><label for="dir" class="small" style="margin:0"><b>Direct the story</b> (out of character, no roll): tell the storyteller what should happen next.</label><textarea id="dir" rows="3" placeholder="For example: a storm hits and the bridge collapses. Write as much as you like." style="resize:vertical;max-height:50vh"></textarea><label class="switch small"><input type="checkbox" id="dirKeep"> Keep this as a standing direction until I remove it</label></div>
+          <div class="sugg" id="sugg"></div>
+          <form class="entry" id="form">
+            <textarea id="act" rows="1" placeholder="What do you do?" aria-label="Your action (optional when you direct the story)" maxlength="600"></textarea>
+            <button class="send" id="cancelTurn" type="button" aria-label="Cancel turn" hidden style="background:var(--bad,#b3412e)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="send" id="send" aria-label="Send action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </form>
+          <div class="hist" id="hist"><button type="button" id="hPrev">‹ Previous turn</button><button type="button" id="hNext">Next turn ›</button><button type="button" id="hSkip">Skip to turn…</button><button type="button" id="hNow" hidden>Return to present</button><button type="button" id="hBranch" class="pri" hidden>Load game from this turn</button></div>
+        </div>
+      </div>
+    </div>
+    <div id="scrim" hidden></div>
+    <aside id="panel" aria-label="Character and memory">
+      <div class="ptabs" role="tablist">
+        <button class="t" role="tab" id="tChar" aria-selected="true">Character</button>
+        <button class="t" role="tab" id="tMem" aria-selected="false">Memory</button>
+        <button class="icon close" id="pClose" aria-label="Close panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="pbody" id="pBody"></div>
+    </aside>
+  </div>
+</div>
+
+<div id="modal" hidden><div class="box" id="mBox"></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const LABELS=['Incapable','Weak','Average','Skilled','Expert','Exceptional'];
+const OUT={success:'Success',partial:'Partial success',failure:'Failure',trivial:'No roll needed',impossible:'Not possible'};
+const TYPES=['character','place','item','faction'];
+const FOLDERS={character:'Characters',place:'Places',item:'Items',faction:'Factions'};
+const prefs=Object.assign({secret:false},JSON.parse(localStorage.getItem('sl:prefs')||'{}'));
+const savePrefs=()=>localStorage.setItem('sl:prefs',JSON.stringify(prefs));
+
+function skipLine(r){const n=r.skipped.length,pl=n>1,why=r.skipWhy==='slow'?`because the model took too long on ${pl?'them':'it'}`:r.skipWhy==='error'?`because Ollama gave an error on ${pl?'them':'it'}`:`because the model's answers couldn't be read`;const lot=r.parts&&n*2>=r.parts;return `${n} part${pl?'s were':' was'} skipped ${why}.`+(lot?` With that many skipped, this world mostly comes from the parts that were read, so characters and places from later in the story may be missing. ${r.skipWhy==='slow'?'Try a smaller scanning model in the menu, or a quick scan.':'Try qwen2.5:3b for scanning in the menu (a little slower, but steadier), then scan again.'}`:'');}
+/* ---------- server access ---------- */
+const KEY=(()=>{const u=new URL(location.href),k=u.searchParams.get('key');if(k){localStorage.setItem('sl:key',k);history.replaceState(null,'',location.pathname)}return localStorage.getItem('sl:key')||''})();
+async function api(path,opts={}){
+  const r=await fetch(path,{method:opts.method||'GET',headers:{'content-type':'application/json','x-storyloom-key':KEY},body:opts.body?JSON.stringify(opts.body):undefined});
+  if(!r.ok){let m;try{m=(await r.json()).error}catch{}throw{message:m||('The Storyloom server answered '+r.status)}}
+  return r.json();
+}
+
+/* ---------- scene art ---------- */
+function rng(seed){let s=7;for(const c of String(seed))s=(s*31+c.charCodeAt(0))>>>0;return()=>((s=(s*1664525+1013904223)>>>0)/4294967296)}
+function ridge(r,y,amp,step,h=220){let d=`M0 ${h} L0 ${y}`;let cur=y;for(let x=0;x<=400;x+=step){cur=y+(r()-.5)*amp*2;d+=` L${x} ${cur.toFixed(1)}`}return d+` L400 ${h} Z`}
+function scene(look,seed){
+  const r=rng(seed+look.kind),id='s'+Math.floor(r()*1e9);
+  const [s1,s2]=look.sky,[l1,l2,l3]=look.land,g=look.glow;
+  let el='';
+  if(look.kind!=='desert'&&look.kind!=='forest')for(let i=0;i<46;i++)el+=`<circle cx="${(r()*400).toFixed(1)}" cy="${(r()*130).toFixed(1)}" r="${(r()*.9+.25).toFixed(2)}" fill="#fff" opacity="${(r()*.6+.25).toFixed(2)}"/>`;
+  const gx=(70+r()*260).toFixed(0),gy=(42+r()*26).toFixed(0);
+  el+=`<circle cx="${gx}" cy="${gy}" r="70" fill="url(#${id}h)"/><circle cx="${gx}" cy="${gy}" r="${look.kind==='space'?10:17}" fill="${g}"/>`;
+  const k=look.kind;
+  if(k==='sea'){
+    el+=`<path d="${ridge(r,128,8,40)}" fill="${l1}"/>`;
+    el+=`<rect x="0" y="150" width="400" height="70" fill="url(#${id}w)"/>`;
+    for(let i=0;i<9;i++){const y=158+i*7,x=r()*360;el+=`<path d="M${x.toFixed(0)} ${y} q10 -4 20 0 t20 0" stroke="${g}" stroke-opacity=".35" fill="none"/>`}
+    el+=`<path d="M300 220 L300 150 Q320 128 352 132 L400 120 L400 220Z" fill="${l3}"/>`;
+    el+=`<polygon points="336,134 344,72 354,72 362,134" fill="${l2}" stroke="${l3}"/><rect x="341" y="62" width="16" height="12" fill="${g}"/><polygon points="349,66 120,40 120,96" fill="${g}" opacity=".16"/><path d="M338 60 h22 l-11 -9z" fill="${l3}"/>`;
+  }else if(k==='city'){
+    let far='',near='';
+    for(let x=0;x<400;){const w=14+r()*22,h=60+r()*110;far+=`<rect x="${x.toFixed(0)}" y="${(220-h).toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}"/>`;x+=w+2}
+    for(let x=-6;x<400;){const w=24+r()*34,h=40+r()*90,y=220-h;near+=`<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}" fill="${l2}"/>`;
+      for(let wy=y+8;wy<210;wy+=10)for(let wx=x+5;wx<x+w-5;wx+=8)if(r()<.32)near+=`<rect x="${wx.toFixed(0)}" y="${wy.toFixed(0)}" width="4" height="4" fill="${r()<.5?g:look.acc}" opacity=".9"/>`;
+      x+=w+4}
+    el+=`<g fill="${l1}">${far}</g>${near}<rect x="0" y="212" width="400" height="8" fill="${l3}"/>`;
+    for(let i=0;i<30;i++){const x=r()*400,y=r()*200;el+=`<line x1="${x.toFixed(0)}" y1="${y.toFixed(0)}" x2="${(x-4).toFixed(0)}" y2="${(y+14).toFixed(0)}" stroke="#fff" stroke-opacity=".18"/>`}
+  }else if(k==='forest'){
+    el+=`<path d="${ridge(r,110,22,50)}" fill="${l1}" opacity=".85"/>`;
+    let p='';for(let x=-10;x<410;x+=12+r()*8){const h=34+r()*30,b=176;p+=`<polygon points="${x.toFixed(0)},${b} ${(x+9).toFixed(0)},${(b-h).toFixed(0)} ${(x+18).toFixed(0)},${b}"/>`}
+    el+=`<g fill="${l2}">${p}</g><rect x="0" y="174" width="400" height="46" fill="${l2}"/>`;
+    el+=`<rect x="250" y="160" width="40" height="28" fill="${l3}"/><polygon points="246,162 270,144 294,162" fill="${l3}"/><rect x="262" y="168" width="9" height="8" fill="${g}"/>`;
+    let q='';for(let x=-20;x<420;x+=26+r()*20){const h=60+r()*50,b=222;q+=`<polygon points="${x.toFixed(0)},${b} ${(x+15).toFixed(0)},${(b-h).toFixed(0)} ${(x+30).toFixed(0)},${b}"/>`}
+    el+=`<g fill="${l3}">${q}</g>`;
+  }else if(k==='space'){
+    el+=`<ellipse cx="120" cy="80" rx="140" ry="40" fill="${look.acc}" opacity=".12"/><ellipse cx="300" cy="50" rx="110" ry="30" fill="${g}" opacity=".08"/>`;
+    el+=`<circle cx="330" cy="250" r="120" fill="url(#${id}p)"/><ellipse cx="330" cy="200" rx="190" ry="22" fill="none" stroke="${g}" stroke-opacity=".35" stroke-width="3"/>`;
+    el+=`<g transform="translate(40 110) rotate(-8)"><rect x="0" y="0" width="210" height="22" rx="6" fill="${l2}"/><rect x="40" y="-12" width="70" height="46" rx="4" fill="${l1}"/><rect x="190" y="-6" width="30" height="34" rx="4" fill="${l3}"/><circle cx="226" cy="11" r="5" fill="${g}"/>`;
+    for(let i=0;i<14;i++)if(r()<.55)el+=`<rect x="${(12+i*13)}" y="9" width="5" height="4" fill="${g}" opacity=".9"/>`;
+    el+=`</g>`;
+  }else if(k==='desert'){
+    el+=`<path d="M0 150 Q100 120 200 150 T400 140 V220 H0Z" fill="${l1}"/><path d="M0 180 Q120 150 230 182 T400 170 V220 H0Z" fill="${l2}"/><path d="M0 205 Q150 185 260 208 T400 200 V220 H0Z" fill="${l3}"/>`;
+  }else{
+    el+=`<path d="${ridge(r,100,34,36)}" fill="${l1}"/><path d="${ridge(r,145,22,30)}" fill="${l2}"/><path d="${ridge(r,185,12,24)}" fill="${l3}"/>`;
+  }
+  return `<svg class="scene" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${id}k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s1}"/><stop offset="1" stop-color="${s2}"/></linearGradient><radialGradient id="${id}h"><stop offset="0" stop-color="${g}" stop-opacity=".55"/><stop offset="1" stop-color="${g}" stop-opacity="0"/></radialGradient><linearGradient id="${id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${l2}"/><stop offset="1" stop-color="${l3}"/></linearGradient><radialGradient id="${id}p" cx=".35" cy=".3"><stop offset="0" stop-color="${l1}"/><stop offset="1" stop-color="${l3}"/></radialGradient></defs><rect width="400" height="220" fill="url(#${id}k)"/>${el}</svg>`;
+}
+
+/* ---------- state ---------- */
+let pics={},painting=[],picError=null,narrs={},info={},worldErrors=[],worldsFolder='',worlds=[],ideas=[],games=[],game=null,turns=[],canUndo=false,busy=false,draftW=null,draftC=null,pickIdx=0,panelTab='char',lastErr=null,pendingAction=null;
+function show(v){for(const id of['home','setup','play'])$('#'+id).hidden=id!==v;window.scrollTo(0,0)}
+const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(t).toLocaleDateString()};
+function errBox(msg){modal(`<h2>Something went wrong</h2><p style="margin:0">${esc(msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-close>OK</button></div>`)}
+
+/* ---------- home ---------- */
+async function reload(){
+  try{const d=await api('/api/state');info=d.info;worlds=d.worlds;worldErrors=d.worldErrors||[];worldsFolder=d.worldsFolder||'';ideas=d.ideas;games=d.games;narrs=d.narrators||{}}
+  catch(e){$('#foot').textContent=e.message;return}
+  renderHome();
+}
+function renderHome(){
+  $('#wErr').innerHTML=worldErrors.map(x=>`<div class="err" style="margin-bottom:10px">Couldn't read ${esc(x.file)}: ${esc(x.error)}</div>`).join('');
+  $('#wFolder').textContent=worldsFolder?`Worlds are files in ${worldsFolder}. Add or edit one there (in Obsidian too), then press Refresh list.`:'';
+  const g0=games[0],hw=g0?g0.world:worlds[0];if(!hw){$('#worlds').innerHTML='<p class="muted">No worlds yet. Press Add story to add one.</p>';return}
+  $('#hero').innerHTML=scene(hw.look,hw.title)+`<div class="wrap"><div class="eyebrow">${g0?'Continue your story':'Featured world'}</div><h1>${esc(hw.title)}</h1><p>${esc(g0?`${g0.char.name} · turn ${g0.st.turn}${objOf(g0.st)?' · '+objOf(g0.st):''}`:hw.tagline)}</p><div class="row"><button class="btn pri" id="heroGo">${g0?'Continue':'Play this world'}</button></div></div>`;
+  $('#hero').style.setProperty('--w',hw.look.acc);
+  $('#heroGo').onclick=()=>g0?openGame(g0.id):openSetup(worlds[0]);
+  $('#mineSec').hidden=!games.length;
+  $('#mine').innerHTML=games.map(g=>`<div class="story-row"><div class="th">${scene(g.world.look,g.world.title)}</div><div><b>${esc(g.world.title)}</b><span class="small muted">${esc(g.char.name)} · turn ${g.st.turn}${g.st.ended?' · '+(g.st.ended==='victory'?'won':'lost'):''} · ${ago(g.updatedAt)}</span></div><div class="row" style="gap:6px"><button class="btn sm pri" data-open="${esc(g.id)}" style="--w:${g.world.look.acc}">Continue</button></div></div>`).join('');
+  $('#worlds').innerHTML=worlds.map((w,i)=>`<div class="card" style="--w:${w.look.acc}"><div class="cv">${scene(w.look,w.title)}</div><div class="bd"><h3>${esc(w.title)}</h3><p>${esc(w.tagline)}</p><div class="chips"><span class="chip">${esc(w.genre)}</span></div><div class="row"><button class="btn pri sm" data-play="${i}">Play</button><button class="btn sm ghost" data-delw="${esc(w.id)}">Remove</button></div></div></div>`).join('');
+  $('#ideas').innerHTML=ideas.map(i=>`<button class="btn sm" type="button">${esc(i)}</button>`).join('');
+  const a=info.ai||{};
+  $('#foot').innerHTML=`Storyteller: ${esc(info.backend)} (${esc(info.model)}), ${esc(a.note||'')}.<br>Notes are saved live in ${esc(info.vault)}${info.folder?' / '+esc(info.folder):''}.`;
+}
+$('#worlds').onclick=e=>{const p=e.target.closest('[data-play]');if(p)openSetup(worlds[+p.dataset.play]);const d=e.target.closest('[data-delw]');if(d)confirmBox('Remove this world?','Its file moves to .storyloom-trash in your Storyloom folder. Stories already started in it keep their own copy.','Remove',async()=>{await api('/api/worlds/'+encodeURIComponent(d.dataset.delw),{method:'DELETE'});reload()})};
+$('#refreshW').onclick=()=>reload();
+const isWorldFile=t=>/^\s*\{/.test(t)||(/^##\s+(setting|background)\b/im.test(t)&&/^##\s+characters\b/im.test(t));
+async function sse(url,body,on,signal){
+  const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json','x-storyloom-key':KEY},body:JSON.stringify(body),signal});
+  if(!r.ok){let m;try{m=(await r.json()).error}catch{}throw new Error(m||'The Storyloom server answered '+r.status)}
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',last=null;
+  for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+    while((i=buf.indexOf('\n\n'))>=0){const line=buf.slice(0,i).split('\n').find(l=>l.startsWith('data: '));buf=buf.slice(i+2);if(!line)continue;const d=JSON.parse(line.slice(6));if(d.type==='error')throw new Error(d.message);last=d;on(d)}}
+  return last;
+}
+$('#addStory').onclick=()=>{
+  let fileName='';
+  modal(`<h2>Add story</h2><p class="small muted" style="margin:0">Load or paste a world file, or any story you've written or saved: Storyloom can scan a story for its characters, places and themes and build a world from it. You can also start from the template.</p>
+  <div class="row"><label class="btn sm" style="margin:0;display:inline-flex;align-items:center" for="wFile">Load a file</label><input type="file" id="wFile" accept=".md,.markdown,.txt,.json" hidden><button class="btn sm" id="wTpl">Use the template</button></div>
+  <textarea id="wText" rows="12" placeholder="Paste a world file or a story here" style="font-family:ui-monospace,monospace;font-size:14px"></textarea>
+  <div id="wMode" style="display:grid;gap:6px"><div class="small"><b>How much to read</b></div><div class="row small"><label class="switch"><input type="radio" name="scanMode" value="whole" checked> The whole story (every part, in the background; you can pause and resume)</label><label class="switch"><input type="radio" name="scanMode" value="quick"> Quick scan (the opening plus samples, 6 parts)</label></div><div class="small"><b>Where play starts</b></div><div class="row small"><label class="switch"><input type="radio" name="scanStart" value="end" checked> Where the story stops</label><label class="switch"><input type="radio" name="scanStart" value="beginning"> At the beginning</label></div></div>
+  <span class="small muted" id="wStat" role="status"></span>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-close id="wClose">Cancel</button><button class="btn" id="wScan">Scan story</button><button class="btn pri" id="wAdd">Add story</button></div>`);
+  const hint=()=>{const t=$('#wText').value;if(!t.trim())return;$('#wStat').textContent=isWorldFile(t)?'This is a world file. Check it, then press Add story.':'This looks like a story, not a world file. Press Scan story to find its characters and themes and build a world from it.'};
+  $('#wText').addEventListener('input',()=>{clearTimeout(hint.t);hint.t=setTimeout(hint,400)});
+  $('#wFile').onchange=async e=>{const f=e.target.files?.[0];if(f){fileName=f.name;$('#wText').value=await f.text();hint()}};
+  $('#wTpl').onclick=async()=>{try{$('#wText').value=(await api('/api/worlds/template')).text;$('#wStat').textContent='Fill in each section, then press Add story.'}catch(e){$('#wStat').textContent=e.message}};
+  $('#wAdd').onclick=async()=>{const t=$('#wText').value;if(t.trim()&&!isWorldFile(t)){$('#wStat').textContent='This looks like a story, not a world file. Press Scan story first.';return}$('#wAdd').disabled=true;$('#wStat').textContent='Adding…';try{const w=await api('/api/worlds/import',{method:'POST',body:{text:t}});closeModal();await reload();const k=worlds.find(x=>x.id===w.id);openSetup(k||w)}catch(e){$('#wStat').textContent=e.message;$('#wAdd').disabled=false}};
+  $('#wScan').onclick=async()=>{
+    const t=$('#wText').value;if(!t.trim()){$('#wStat').textContent='Load or paste a story first.';return}
+    const mode=$('#mBox').querySelector('[name=scanMode]:checked')?.value||'whole',start=$('#mBox').querySelector('[name=scanStart]:checked')?.value||'end',quick=mode==='quick';
+    if(mode==='whole'){$('#wScan').disabled=true;$('#wStat').textContent='Starting the scan…';
+      try{const r=await api('/api/scans',{method:'POST',body:{text:t,name:fileName,start}});closeModal();upsertScan(r.job);show('home');$('#scanSec').scrollIntoView({behavior:'smooth'});
+        if(r.again)toastScan(r.job.status==='done'?'This story was already read. Its world is in the list below.':'This story was scanned before, so Storyloom carries on where it stopped.')}
+      catch(e){$('#wStat').textContent=e.message;$('#wScan').disabled=false}
+      return}
+    const ac=new AbortController();scanAbort=ac;
+    $('#wScan').disabled=$('#wAdd').disabled=true;$('#wMode').hidden=true;$('#wClose').textContent='Cancel scan';
+    $('#wStat').innerHTML='<span class="status"><span class="spin"></span><span id="wProg">Starting the scan…</span></span><span id="wWarn" style="display:block;margin-top:6px"></span>';
+    try{const r=await sse('/api/worlds/scan',{text:t,name:fileName,quick,start},d=>{if(d.type==='status'&&$('#wProg')){$('#wProg').textContent=scanLine(d);if(d.warn&&$('#wWarn'))$('#wWarn').textContent=d.warn}},ac.signal);
+      if(!r||r.type!=='done')throw new Error('The scan stopped before it finished. Try again.');
+      scanAbort=null;scanReview(r)}
+    catch(e){scanAbort=null;if(e.name==='AbortError')return;if($('#wStat')){$('#wStat').textContent=e.message;$('#wScan').disabled=$('#wAdd').disabled=false;$('#wMode').hidden=false;$('#wClose').textContent='Cancel'}}
+  };
+};
+let scanJobs=[];
+function toastScan(m){const el=$('#scanToast');if(el){el.textContent=m;el.hidden=false}}
+function upsertScan(j){const i=scanJobs.findIndex(x=>x.id===j.id);const prev=i>=0?scanJobs[i]:null;if(i>=0)scanJobs[i]=j;else scanJobs.unshift(j);renderScans();return prev}
+async function loadScans(){try{scanJobs=(await api('/api/scans')).jobs||[];renderScans()}catch{}}
+function scanJobLine(j){
+  const pr=`${j.read} of ${j.total} parts read${j.skipped?` (${j.skipped} skipped)`:''}`;
+  if(j.status==='queued')return `Waiting to start. ${pr}.`;
+  if(['reading','summarizing','building'].includes(j.status))return `${j.phase||'Working…'} ${mins(j.elapsed||0)} so far${j.left!=null?(j.left<60000?', less than a minute left':`, about ${mins(j.left)} left`):''}.`;
+  if(j.status==='paused')return `${j.note||'Paused.'} ${pr}.`;
+  if(j.status==='error')return `The scan stopped: ${j.error} ${pr}. Press Resume to try again from there.`;
+  if(j.status==='done')return `Read ${j.read} of ${j.total} parts in ${mins(j.elapsed||0)}${j.skipped?` (${j.skipped} skipped)`:''}.${j.world?` The world ${j.world.start==='end'?'starts where the story stops':'starts at the beginning'}.`:''}`;
+  return pr;
+}
+function renderScans(){
+  const sec=$('#scanSec');if(!sec)return;sec.hidden=!scanJobs.length;
+  $('#scanList').innerHTML=`<p class="small" id="scanToast" hidden></p>`+scanJobs.map(j=>{
+    const active=['queued','reading','summarizing','building'].includes(j.status),pct=j.total?Math.round(100*j.done/j.total):0;
+    const name=j.title||j.name||'Your story';
+    return `<div class="icard" style="padding:12px;display:grid;gap:8px" data-scan="${esc(j.id)}">
+      <div class="row" style="justify-content:space-between"><b>${esc(name)}</b>${active?'<span class="spin"></span>':''}</div>
+      <progress max="100" value="${j.status==='done'?100:pct}" style="width:100%" aria-label="Scan progress"></progress>
+      <span class="small muted" role="status">${esc(scanJobLine(j))}</span>
+      ${j.warn&&j.status!=='done'?`<span class="small">${esc(j.warn)}</span>`:''}
+      ${j.note&&j.status==='reading'?`<span class="small">${esc(j.note)}</span>`:''}
+      ${j.world?`<span class="small">World: <b>${esc(j.world.title)}</b>${j.world.draft?` (a draft from ${j.world.read} parts)`:''}, playable as ${esc((j.world.chars||[]).join(', '))}, with ${j.world.cast} ${j.world.cast===1?'person':'people'} and ${j.world.places} place${j.world.places===1?'':'s'} from the story in its memory.</span>`:''}
+      ${j.notesFile?`<span class="small muted">What it found is in Storyloom/Scans/${esc(j.notesFile)} in your vault.</span>`:''}
+      <div class="row" style="gap:6px">
+        ${j.world?`<button class="btn sm pri" data-sa="play">${j.world.draft?'Play the draft':'Play'}</button>`:''}
+        ${active?`<button class="btn sm" data-sa="pause">Pause</button>`:''}
+        ${['paused','error'].includes(j.status)?`<button class="btn sm${j.world?'':' pri'}" data-sa="resume">Resume</button>`:''}
+        ${j.read&&(j.status==='reading'||j.status==='paused')?`<button class="btn sm" data-sa="build">${j.world?'Update the world now':'Build the world now'}</button>`:''}
+        ${j.status==='done'?`<button class="btn sm" data-sa="restart">${j.start==='end'?'Rebuild to start at the beginning':'Rebuild to start where it stops'}</button>`:''}
+        ${!active?`<button class="btn sm ghost" data-sa="remove">${j.status==='done'?'Clear':'Remove'}</button>`:''}
+      </div></div>`}).join('');
+}
+$('#scanList').onclick=async e=>{
+  const b=e.target.closest('[data-sa]');if(!b)return;const id=b.closest('[data-scan]').dataset.scan,j=scanJobs.find(x=>x.id===id);if(!j)return;
+  const a=b.dataset.sa,u='/api/scans/'+encodeURIComponent(id);
+  try{
+    if(a==='play'){await reload();const w=worlds.find(x=>x.id===j.world.id);if(w)openSetup(w);else toastScan('That world file was not found in the Worlds folder. It may have been moved or removed.');return}
+    if(a==='remove'){confirmBox(j.status==='done'?'Clear this scan?':'Remove this scan?',j.status==='done'?'The world stays in your list. Only the saved scan progress is removed, so scanning this story again starts over.':'What it has read so far is removed. A world it already built stays in your list.',j.status==='done'?'Clear':'Remove',async()=>{await api(u,{method:'DELETE'});scanJobs=scanJobs.filter(x=>x.id!==id);renderScans()});return}
+    b.disabled=true;
+    const r=await api(u+'/'+(a==='restart'?'build':a),{method:'POST',body:a==='restart'?{start:j.start==='end'?'beginning':'end'}:{}});upsertScan(r.job);
+  }catch(err){toastScan(err.message);b.disabled=false}
+};
+let scanAbort=null;
+const mins=ms=>{const m=Math.round(ms/60000);return ms<60000?'under a minute':m===1?'1 minute':m+' minutes'};
+function scanLine(d){if(d.part==null)return d.text||'';return `${d.text} ${mins(d.elapsed||0)} so far${d.left!=null?(d.left<60000?', less than a minute left':`, about ${mins(d.left)} left`):''}.${d.skipped?` ${d.skipped} part${d.skipped>1?'s':''} skipped.`:''}`}
+function scanReview(r){
+  const others=r.cast.filter(n=>!r.chars.includes(n));
+  modal(`<h2>${esc(r.title)}</h2><p class="small muted" style="margin:0">Storyloom read your story${r.sampled?` (${r.parts} of its ${r.total} parts: the opening plus samples from the rest)`:''} in ${mins((r.seconds||0)*1000)} and built this world from it.${r.skipped?.length?` ${skipLine(r)}`:''}</p>${r.warn?`<p class="small" style="margin:0">${esc(r.warn)}</p>`:''}
+  <div class="icard" style="padding:12px;display:grid;gap:8px">
+  <div><b>Play as:</b> ${r.chars.map(esc).join(', ')}</div>
+  ${others.length?`<div><b>Also in the story:</b> ${others.map(esc).join(', ')}</div>`:''}
+  ${r.themes.length?`<div><b>Themes:</b> ${r.themes.map(esc).join(', ')}</div>`:''}
+  ${r.places.length?`<div><b>Places:</b> ${r.places.slice(0,6).map(esc).join(', ')}</div>`:''}
+  <div class="small muted">The objective is kept secret: you'll find it as you play.</div></div>
+  <label class="switch small"><input type="checkbox" id="rShow"> Show the world file to edit it (this shows the secret objective)</label>
+  <textarea id="rText" rows="14" hidden style="font-family:ui-monospace,monospace;font-size:14px">${esc(r.md)}</textarea>
+  <span class="small muted" id="rStat" role="status"></span>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="rAdd">Add story</button></div>`);
+  $('#rShow').onchange=e=>$('#rText').hidden=!e.target.checked;
+  $('#rAdd').onclick=async()=>{$('#rAdd').disabled=true;$('#rStat').textContent='Adding…';try{const w=await api('/api/worlds/import',{method:'POST',body:{text:$('#rText').value}});closeModal();await reload();const k=worlds.find(x=>x.id===w.id);openSetup(k||w)}catch(e){$('#rStat').textContent=e.message;$('#rAdd').disabled=false}};
+}
+$('#mine').onclick=e=>{const o=e.target.closest('[data-open]');if(o)openGame(o.dataset.open)};
+$('#ideas').onclick=e=>{const b=e.target.closest('button');if(b){$('#idea').value=b.textContent;$('#idea').focus()}};
+$('#gen').onclick=async()=>{
+  const idea=$('#idea').value.trim();if(!idea){$('#idea').focus();return}
+  $('#gen').disabled=true;$('#genStatus').innerHTML='<span class="status"><span class="spin"></span>Building your world…</span>';
+  try{const w=await api('/api/worlds',{method:'POST',body:{idea}});$('#genStatus').textContent='';$('#idea').value='';worlds.push(w);renderHome();openSetup(w)}
+  catch(e){$('#genStatus').textContent=e.message}
+  $('#gen').disabled=false;
+};
+
+/* ---------- setup ---------- */
+const objOf=s=>s.noObj?'':s.hideObj&&!s.ended?'':s.objective;
+function showSetupObj(){const on=$('#sObjOn').checked;$('#sObjOpts').hidden=!on;$('#sObj').textContent=!on?'No objective: free play. The story follows your lead.':$('#sHide').checked?'Objective: secret. You will find it as you play.':'Objective: '+draftW.objective}
+$('#sHide').onchange=showSetupObj;$('#sObjOn').onchange=()=>{prefs.objOn=$('#sObjOn').checked;try{localStorage.setItem('sl:prefs',JSON.stringify(prefs))}catch{}showSetupObj()};
+function openSetup(w){
+  draftW=w;choose(0);
+  $('#setup').style.setProperty('--w',w.look.acc);
+  $('#sBanner').innerHTML=scene(w.look,w.title)+`<button class="icon back" id="bBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="wrap"><div class="eyebrow">${esc(w.genre)}</div><h1>${esc(w.title)}</h1></div>`;
+  $('#bBack').onclick=()=>show('home');
+  $('#sIntro').textContent=w.background;$('#sHide').checked=w.hideObjective!==false;$('#sObjOn').checked=prefs.objOn!==false;showSetupObj();
+  $('#sNar').innerHTML=narOpts(w.narrator||'world');$('#sPer').value=w.narration==='third'?'third':'second';$('#sLen').value=prefs.length||'medium';$('#sNote').value='';
+  show('setup');
+}
+function choose(i){
+  pickIdx=i;const c=draftW.chars[i];
+  draftC={pickName:c.name,name:c.name,desc:c.desc,skills:{...c.skills},total:Object.values(c.skills).reduce((a,b)=>a+b,0)};
+  $('#cName').value=draftC.name;$('#cDesc').value=draftC.desc;renderPicks();renderSkills();
+}
+const pips=v=>`<span class="pips" aria-hidden="true">${[1,2,3,4,5].map(k=>`<i class="${k<=v?'on':''}"></i>`).join('')}</span>`;
+function renderPicks(){$('#picks').innerHTML=draftW.chars.map((c,i)=>`<button class="pick" role="radio" aria-checked="${i===pickIdx}" data-i="${i}"><span class="dot"></span><span><b>${esc(c.name)}</b><p>${esc(c.desc)}</p><span class="chips">${Object.entries(c.skills).map(([k,v])=>`<span class="chip">${esc(k)} ${v}</span>`).join('')}</span></span></button>`).join('')}
+$('#picks').onclick=e=>{const b=e.target.closest('.pick');if(b)choose(+b.dataset.i)};
+function renderSkills(){
+  const used=Object.values(draftC.skills).reduce((a,b)=>a+b,0),left=draftC.total-used;
+  $('#pts').textContent=left;
+  $('#cSkills').innerHTML=Object.entries(draftC.skills).map(([k,v])=>`<div class="sk"><div><div class="nm">${esc(k)}</div><div class="lv">${v} · ${LABELS[v]}</div></div><div class="adj"><button type="button" data-k="${esc(k)}" data-d="-1" ${v<=0?'disabled':''} aria-label="Lower ${esc(k)}">−</button>${pips(v)}<button type="button" data-k="${esc(k)}" data-d="1" ${v>=5||left<=0?'disabled':''} aria-label="Raise ${esc(k)}">+</button></div></div>`).join('');
+  $('#begin').disabled=left!==0;$('#begin').textContent=left?`Place ${left} more point${left>1?'s':''}`:'Begin adventure';
+}
+$('#cSkills').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;draftC.skills[k]=Math.max(0,Math.min(5,draftC.skills[k]+ +b.dataset.d));renderSkills()};
+$('#cName').oninput=e=>draftC.name=e.target.value;$('#cDesc').oninput=e=>draftC.desc=e.target.value;
+$('#sBack').onclick=()=>show('home');
+$('#begin').onclick=async()=>{
+  $('#begin').disabled=true;
+  try{const r=await api('/api/games',{method:'POST',body:{world:{id:draftW.id},char:draftC,hideObj:$('#sHide').checked,goals:$('#sGoals').checked,objMode:$('#sObjOn').checked?($('#sHide').checked?'secret':'shown'):'none',narrator:{style:$('#sNar').value,person:$('#sPer').value,custom:$('#sNote').value,length:$('#sLen').value}}});prefs.length=$('#sLen').value;savePrefs();take(r);enterPlay();runTurn(null)}
+  catch(e){errBox(e.message);$('#begin').disabled=false}
+};
+
+/* ---------- play ---------- */
+function take(r){game=r.game;turns=r.turns;canUndo=r.canUndo;pics=r.pics||{};painting=r.painting||[];picError=r.picError||null;if(r.recovered)setTimeout(()=>errBox('Storyloom recovered this story: '+r.recovered+'.'),300)}
+async function openGame(id){
+  try{take(await api('/api/games/'+encodeURIComponent(id)))}catch(e){errBox(e.message);return}
+  enterPlay();if(!turns.length)runTurn(null);
+}
+function enterPlay(){
+  const w=game.world;
+  $('#play').style.setProperty('--w',w.look.acc);$('#pScene').innerHTML=scene(w.look,w.title);$('#pTitle').textContent=w.title;
+  lastErr=null;pendingAction=null;viewN=null;showAll=false;verView={};secretOpen={};$('#act').value='';$('#dir').value='';$('#dirKeep').checked=false;$('#dirBox').hidden=true;$('#dirTog').textContent='Direct the story';
+  show('play');renderFeed();renderPanel();wide()&&openPanel(panelTab);toBottom();
+}
+const wide=()=>matchMedia('(min-width:1000px)').matches;
+const paras=t=>String(t||'').split(/\n+/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join('');
+const PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,25],[72,25],[28,50],[72,50],[28,75],[72,75]]};
+const die=n=>`<svg viewBox="0 0 100 100" role="img" aria-label="Rolled ${n}"><rect x="4" y="4" width="92" height="92" rx="20" fill="var(--panel)" stroke="var(--w)" stroke-width="5"/>${PIPS[n].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="var(--ink)"/>`).join('')}</svg>`;
+function checkHTML(ev){
+  if(!ev)return'';
+  if(ev.verdict==='trivial'||ev.verdict==='impossible')return`<div class="check o-${ev.verdict}"><div><span class="pill" style="margin:0">${OUT[ev.verdict]}</span> <span class="muted">${esc(ev.reason)}</span></div></div>`;
+  return`<div class="check o-${ev.outcome}"><div class="die">${die(ev.roll)}</div><div><b>${esc(ev.skill)} ${ev.level}</b> + roll ${ev.roll} vs difficulty ${ev.diff} <span class="pill">${OUT[ev.outcome]}</span><div class="small muted">${esc(ev.reason)}</div></div></div>`;
+}
+function changesHTML(ch){
+  if(!ch)return'';const b=[];
+  ch.add?.forEach(x=>b.push(`<span class="gain">+ ${esc(x)}</span>`));ch.rem?.forEach(x=>b.push(`<span class="loss">− ${esc(x)}</span>`));
+  if(ch.hp)b.push(`<span class="${ch.hp>0?'gain':'loss'}">Health ${ch.hp>0?'+':''}${ch.hp}</span>`);
+  if(ch.key)b.push(`<span>Key event logged</span>`);ch.ents?.forEach(x=>b.push(`<span>New note: ${esc(x)}</span>`));
+  ch.tracked?.forEach(x=>b.push(`<span>${esc(x.name)}: ${esc(String(x.from))} → ${esc(String(x.to))}</span>`));
+  ch.skills?.forEach(x=>b.push(`<span class="${x.delta>0?'gain':'loss'}">${esc(x.skill)} ${x.delta>0?'+':''}${x.delta}</span>`));
+  if(ch.goal)b.push(`<span><b>Goal ${ch.goal.count} reached:</b> ${esc(ch.goal.done)}</span>`,`<span>${game?.st.hideObj?'A new secret goal begins.':'Next goal: '+esc(ch.goal.next||game?.st.objective||'')}</span>`);
+  if(ch.objective)b.push(`<span>${game?.st.hideObj&&!game?.st.ended?'Your secret goal changed':'New objective'}</span>`);
+  const shows=(ch.triggers||[]).filter(t=>t.show).map(t=>`<div class="tmsg">${esc(t.show)}</div>`).join('');
+  return shows+(b.length?`<div class="changes">${b.join('')}</div>`:'');
+}
+const dirHTML=(d,k)=>d?`<div class="you dir" style="white-space:pre-wrap"><b>Direction${k?' (standing)':''}:</b> ${esc(d)}</div>`:'';
+const picHTML=t=>pics[t.n]?`<img class="pic" src="/api/games/${encodeURIComponent(game.id)}/pictures/${encodeURIComponent(pics[t.n])}${KEY?'?key='+encodeURIComponent(KEY):''}" alt="Scene picture for turn ${t.n}" loading="lazy">`:painting.includes(t.n)?`<div class="picwait" role="status"><span class="spin"></span><span>Painting the scene…</span></div>`:'';
+const drawHTML=t=>info.images?.enabled&&!pics[t.n]&&!painting.includes(t.n)?`<button class="drawb" data-draw="${t.n}">Draw this scene</button>`:'';
+let viewN=null,showAll=false,verView={},secretOpen={},abortCtl=null,regenerating=false;
+const PRESENT=30;
+function turnHTML(t){
+  const latest=t===turns.at(-1),vs=t.versions||[],k=verView[t.n],v=k!=null&&vs[k]?vs[k]:null,src=v||t;
+  const tools=[];
+  if(latest&&vs.length)tools.push(`<span class="vers">Version ${k!=null?k+1:vs.length+1} of ${vs.length+1}<button data-ver="-1" aria-label="Earlier version" ${k===0?'disabled':''}>‹</button><button data-ver="1" aria-label="Later version" ${k==null?'disabled':''}>›</button></span>`);
+  if(prefs.storyteller&&!v){tools.push(`<button data-edit-turn="${t.n}">Edit text</button>`);tools.push(`<button data-secret="${t.n}" aria-expanded="${!!secretOpen[t.n]}">Secret info</button>`)}
+  return `<div class="thead"><b>Turn ${t.n}</b>${t.edits?.length?'<span class="small muted">edited</span>':''}<span class="ttools">${tools.join('')}</span></div>
+  ${v?`<div class="small muted">An earlier version of this turn. <button class="btn sm" data-use="${k}">Use this version</button></div>`:''}
+  ${t.resumed&&!v?'<div class="small muted" style="margin-bottom:6px">Where your story stopped, word for word. Play goes on from here.</div>':''}${dirHTML(src.direct,src.keep)}${src.action?`<div class="you">${esc(src.action)}</div>`:''}${checkHTML(src.ev)}${v?'':picHTML(t)}<div class="narr">${paras(src.text)}</div>${changesHTML(src.ch)}
+  ${prefs.storyteller&&secretOpen[t.n]&&!v?`<div class="secret">${esc(t.secret||'No secret info was kept for this turn.')}</div>`:''}${v?'':drawHTML(t)}`;
+}
+function renderFeed(){
+  const w=game.world,s=game.st,N=turns.at(-1)?.n??0;
+  const view=viewN!=null?turns.find(t=>t.n===viewN):null;
+  $('#play').classList.toggle('viewing',!!view);
+  let h='';
+  if(view){
+    h=`<div class="icard" style="padding:12px 16px"><b>Looking back at turn ${view.n} of ${N}</b><p class="small muted" style="margin:4px 0 0">Return to present to keep playing, or load a new game from this turn. The story as it is stays as it is.</p></div><div class="turn" style="display:grid;gap:10px">${turnHTML(view)}</div>`;
+  }else{
+    const list=regenerating?turns.slice(0,-1):turns, shown=showAll?list:list.slice(-PRESENT);
+    if(shown.length===list.length)h+=`<div class="icard"><h2>${esc(w.title)}</h2>${game.branchFrom!=null?`<p class="small muted" style="margin:0 0 8px">A new playthrough started from turn ${game.branchFrom}${game.approx?' (rebuilt as closely as possible, since that turn was saved before branching existed)':''}.</p>`:''}<div class="narr" style="font-size:16px">${paras(w.background)}</div><div class="obj" style="margin-top:10px">${s.noObj?'No objective: free play.':objOf(s)?'Objective: '+esc(s.objective):'Objective: secret. You will find it as you play.'}</div></div>`;
+    else h+=`<div class="row" style="justify-content:center"><button class="btn sm" id="showAll">Show all ${list.length} turns</button></div>`;
+    h+=shown.map(t=>`<div class="turn" style="display:grid;gap:10px">${turnHTML(t)}</div>`).join('');
+    h+=`<div id="pending" style="display:grid;gap:10px"></div>`;
+    if(s.ended)h+=`<div class="icard ended"><h2>${s.ended==='victory'?'Victory':'Defeat'}</h2><p class="muted">${esc(s.ended==='victory'?w.victory:w.defeat)}</p><div class="row" style="justify-content:center"><button class="btn" id="keepOn">Keep playing</button><button class="btn pri" id="newAdv">New adventure</button></div></div>`;
+    if(picError&&!lastErr)h+=`<p class="small muted" style="margin:0">Picture skipped: ${esc(picError)}</p>`;
+    if(lastErr)h+=`<div class="err">${esc(lastErr)} <div class="row" style="margin-top:8px"><button class="btn sm pri" id="errRetry">Try again</button></div></div>`;
+  }
+  $('#feed').innerHTML=h;
+  $('#showAll')&&($('#showAll').onclick=()=>{showAll=true;renderFeed()});
+  $('#keepOn')&&($('#keepOn').onclick=()=>mem({op:'keepPlaying'}));
+  $('#newAdv')&&($('#newAdv').onclick=()=>{show('home');reload()});
+  $('#errRetry')&&($('#errRetry').onclick=()=>{const a=pendingAction||{};lastErr=null;a.regen?regenTurn(a.body):runTurn(a.action,a.direct,a.keep)});
+  renderComposer();
+  $('#pSub').textContent=[game.char.name,s.location,s.time,view?`turn ${view.n} of ${N}`:'turn '+s.turn].filter(Boolean).join(' · ');
+}
+function renderComposer(){
+  const s=game.st,N=turns.at(-1)?.n??0,first=turns[0]?.n??0;
+  $('#sugg').innerHTML=(busy||s.ended?[]:s.sugg).map(x=>`<button type="button">${esc(x)}</button>`).join('');
+  $('#send').hidden=busy;$('#cancelTurn').hidden=!busy;
+  $('#send').disabled=busy||!!s.ended;$('#act').disabled=!!s.ended;$('#dir').disabled=!!s.ended;$('#dirTog').disabled=!!s.ended;$('#act').placeholder=s.ended?'The story has ended':$('#dirBox').hidden?'What do you do?':'What do you do? (optional)';
+  updBar();
+  $('#undo').disabled=busy||!canUndo;$('#retry').disabled=busy||!turns.length;
+  const cur=viewN??N;
+  $('#hPrev').disabled=busy||!turns.length||cur<=first;$('#hNext').disabled=busy||viewN==null;$('#hNow').hidden=viewN==null;$('#hSkip').disabled=busy||turns.length<2;$('#hBranch').hidden=viewN==null||busy;
+}
+function goTurn(n){const N=turns.at(-1)?.n??0;if(n==null||n>=N){viewN=null}else{const t=[...turns].reverse().find(x=>x.n<=n)||turns[0];viewN=t.n}renderFeed();window.scrollTo(0,0);if(viewN==null)toBottom()}
+$('#hPrev').onclick=()=>{const cur=viewN??(turns.at(-1)?.n??0);const t=[...turns].reverse().find(x=>x.n<cur);if(t)goTurn(t.n)};
+$('#hNext').onclick=()=>{const t=turns.find(x=>x.n>viewN);goTurn(t?t.n:null)};
+$('#hNow').onclick=()=>goTurn(null);
+$('#hSkip').onclick=()=>{const first=turns[0]?.n??0,N=turns.at(-1)?.n??0;
+  modal(`<h2>Skip to turn</h2><div><label for="skN">Select a turn number between ${first} and ${N}</label><input type="number" id="skN" min="${first}" max="${N}" value="${viewN??N}" inputmode="numeric"></div><span class="small muted" id="skS" role="status"></span><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="skGo">Go</button></div>`);
+  const go=()=>{const n=Math.round(+$('#skN').value);if(!Number.isFinite(n)||n<first||n>N){$('#skS').textContent=`Pick a number from ${first} to ${N}.`;return}closeModal();goTurn(n)};
+  $('#skGo').onclick=go;$('#skN').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}})};
+$('#hBranch').onclick=()=>{const n=viewN;confirmBox(`Load a new game from turn ${n}?`,`This starts a second playthrough that continues from turn ${n}. The story you're in now stays exactly as it is, and you can go back to it from the home screen.`,'Load game',async()=>{try{const r=await api(`/api/games/${encodeURIComponent(game.id)}/branch`,{method:'POST',body:{n}});viewN=null;showAll=false;verView={};take(r);enterPlay()}catch(e){errBox(e.message)}})};
+$('#sugg').onclick=e=>{const b=e.target.closest('button');if(b&&!busy)runTurn(b.textContent)};
+$('#form').onsubmit=e=>{e.preventDefault();if(busy)return;const a=$('#act').value.trim(),d=$('#dirBox').hidden?'':$('#dir').value.trim(),k=!!d&&$('#dirKeep').checked;
+  if(!a&&!d){$('#act').focus();return}
+  $('#act').value='';fit();if(d){$('#dir').value='';$('#dirKeep').checked=false;setDir(false)}runTurn(a||null,d||null,k)};
+function setDir(on){$('#dirBox').hidden=!on;$('#dirTog').setAttribute('aria-expanded',on);$('#dirTog').textContent=on?'Hide direction':'Direct the story';$('#act').placeholder=game?.st.ended?'The story has ended':on?'What do you do? (optional)':'What do you do?';if(on)$('#dir').focus()}
+$('#dirTog').onclick=()=>setDir($('#dirBox').hidden);
+$('#dir').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#form').requestSubmit()}});
+$('#act').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#form').requestSubmit()}});
+const fit=()=>{const a=$('#act');a.style.height='auto';a.style.height=Math.min(140,a.scrollHeight+2)+'px'};
+$('#act').addEventListener('input',fit);
+const nearBottom=()=>window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-240;
+const toBottom=()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+
+// One streamed turn: a new turn or a regenerated one. Cancel stops it and nothing is saved.
+async function streamTurn(path,body,{action,direct,keep,status}){
+  if(busy||!game)return;
+  if(TTS.ok)speechSynthesis.cancel();
+  const g=game;busy=true;lastErr=null;viewN=null;renderFeed();
+  $('#pending').innerHTML=`${dirHTML(direct,keep)}${action?`<div class="you">${esc(action)}</div>`:''}<div id="pCheck"></div><div class="narr" id="pNarr"></div><div class="status" id="pStat"><span class="spin"></span><span>${status}</span></div>`;
+  toBottom();
+  let done=false,cancelled=false;abortCtl=new AbortController();
+  try{
+    const r=await fetch('/api/games/'+encodeURIComponent(g.id)+path,{method:'POST',headers:{'content-type':'application/json','x-storyloom-key':KEY},body:JSON.stringify(body),signal:abortCtl.signal});
+    if(!r.ok){let m;try{m=(await r.json()).error}catch{}throw new Error(m||'The Storyloom server answered '+r.status)}
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){
+      const {value,done:end}=await rd.read();if(end)break;
+      buf+=dec.decode(value,{stream:true});let i;
+      while((i=buf.indexOf('\n\n'))>=0){
+        const chunk=buf.slice(0,i);buf=buf.slice(i+2);
+        const line=chunk.split('\n').find(l=>l.startsWith('data: '));if(!line)continue;
+        const d=JSON.parse(line.slice(6));if(game?.id!==g.id)return;
+        if(d.type==='status'){const s=$('#pStat span:last-child');if(s)s.textContent=d.text}
+        else if(d.type==='judge'){$('#pCheck').innerHTML=checkHTML(d.ev);const dd=$('#pCheck .die');if(dd&&!matchMedia('(prefers-reduced-motion:reduce)').matches){for(let k=0;k<7;k++){dd.innerHTML=die(1+((k*5+d.ev.roll)%6));await sleep(70)}dd.innerHTML=die(d.ev.roll)}}
+        else if(d.type==='text'){const stick=nearBottom();$('#pNarr').innerHTML=paras(d.text);if(stick)window.scrollTo(0,document.documentElement.scrollHeight)}
+        else if(d.type==='done'){take(d);done=true;pendingAction=null;verView={};speak(turns.at(-1)?.text)}
+        else if(d.type==='error'){if(d.cancelled)cancelled=true;throw new Error(d.message)}
+      }
+    }
+    if(!done)throw new Error('The connection to Storyloom dropped before the turn finished. Nothing was saved for this turn.');
+  }catch(e){if(e.name==='AbortError'||cancelled){cancelled=true;lastErr=null}else lastErr=e.message||'Something went wrong.'}
+  abortCtl=null;
+  if(cancelled){await sleep(300);try{take(await api('/api/games/'+encodeURIComponent(g.id)))}catch{}pendingAction=null}
+  busy=false;regenerating=false;
+  if(game?.id===g.id){renderFeed();renderPanel();toBottom();if(cancelled){const p=$('#pending');if(p)p.innerHTML='<p class="small muted" style="margin:0">Turn cancelled. Nothing was saved.</p>'}}
+}
+function runTurn(action,direct=null,keep=false){pendingAction={action,direct,keep};return streamTurn('/turn',{action,direct,keep},{action,direct,keep,status:action?'Judging your action…':direct?'The storyteller is writing…':'Setting the scene…'})}
+function regenTurn(body){const last=turns.at(-1);if(!last)return;regenerating=true;pendingAction={regen:true,body};const a='action' in body?body.action:last.action,d='direct' in body?body.direct:last.direct;return streamTurn('/regenerate',body,{action:a,direct:d,keep:'direct' in body?body.keep:last.keep,status:'Writing a new version of this turn…'})}
+$('#cancelTurn').onclick=()=>{if(abortCtl){abortCtl.abort();const s=$('#pStat span:last-child');if(s)s.textContent='Cancelling…'}};
+$('#undo').onclick=async()=>{if(busy)return;try{take(await api(`/api/games/${encodeURIComponent(game.id)}/undo`,{method:'POST'}));lastErr=null;verView={};renderFeed();renderPanel()}catch(e){errBox(e.message)}};
+$('#retry').onclick=()=>{
+  const last=turns.at(-1);if(!last||busy)return;
+  modal(`<h2>Regenerate turn ${last.n}</h2><p class="small muted" style="margin:0">The storyteller writes this turn again. The current version is kept, and you can switch back to it with the version arrows.</p>
+  <label class="radio"><input type="radio" name="rgMode" value="same" checked><span><b>Generate a new turn</b><br><span class="small muted">Same action and direction.</span></span></label>
+  <label class="radio"><input type="radio" name="rgMode" value="change"><span><b>Change the action first</b></span></label>
+  <div id="rgEdit" hidden style="display:grid;gap:10px">${last.n===0&&!last.action?'':`<div><label for="rgAct">Action</label><textarea id="rgAct" rows="2" maxlength="600">${esc(last.action||'')}</textarea></div>`}<div><label for="rgDir">Direction for the story (optional)</label><textarea id="rgDir" rows="3" style="resize:vertical">${esc(last.direct||'')}</textarea></div></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="rgGo">Regenerate</button></div>`);
+  $('#mBox').querySelectorAll('[name=rgMode]').forEach(r=>r.onchange=()=>{$('#rgEdit').hidden=r.value!=='change'||!r.checked});
+  $('#rgGo').onclick=()=>{const ch=$('#mBox').querySelector('[name=rgMode]:checked').value==='change';const body={};
+    if(ch){if($('#rgAct'))body.action=$('#rgAct').value.trim()||null;body.direct=$('#rgDir').value.trim()||null;body.keep=!!last.keep&&body.direct===last.direct;if(last.n>0&&!body.action&&!body.direct)return;}
+    closeModal();regenTurn(body)};
+};
+$('#feed').addEventListener('click',async e=>{
+  const dr=e.target.closest('[data-draw]'),vb=e.target.closest('[data-ver]'),us=e.target.closest('[data-use]'),et=e.target.closest('[data-edit-turn]'),sc=e.target.closest('[data-secret]');
+  if(busy)return;
+  if(dr){dr.disabled=true;try{take(await api(`/api/games/${encodeURIComponent(game.id)}/picture`,{method:'POST',body:{n:+dr.dataset.draw}}));renderFeed()}catch(err){errBox(err.message)}return}
+  if(vb){const t=turns.at(-1),vs=t.versions||[],cur=verView[t.n]??vs.length,nx=cur+(+vb.dataset.ver);if(nx<0||nx>vs.length)return;verView[t.n]=nx===vs.length?null:nx;if(verView[t.n]==null)delete verView[t.n];renderFeed();return}
+  if(us){try{take(await api(`/api/games/${encodeURIComponent(game.id)}/version`,{method:'POST',body:{k:+us.dataset.use}}));verView={};renderFeed();renderPanel()}catch(err){errBox(err.message)}return}
+  if(sc){const n=+sc.dataset.secret;secretOpen[n]=!secretOpen[n];renderFeed();return}
+  if(et){const n=+et.dataset.editTurn,t=turns.find(x=>x.n===n);if(!t)return;
+    modal(`<h2>Edit turn ${n}</h2><p class="small muted" style="margin:0">The storyteller will treat your text as what happened. The old text is kept with the turn.</p><textarea id="etT" rows="12">${esc(t.text)}</textarea><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="etS">Save</button></div>`);
+    $('#etS').onclick=async()=>{const text=$('#etT').value.trim();if(!text)return;closeModal();try{take(await api(`/api/games/${encodeURIComponent(game.id)}/edit`,{method:'POST',body:{n,text}}));renderFeed()}catch(err){errBox(err.message)}}}
+});
+$('#pHome').onclick=()=>{if(TTS.ok)speechSynthesis.cancel();closePanel();show('home');reload()};
+
+/* ---------- panel ---------- */
+async function mem(body){try{take(await api(`/api/games/${encodeURIComponent(game.id)}/memory`,{method:'POST',body}));renderFeed();renderPanel()}catch(e){errBox(e.message)}}
+function openPanel(tab){panelTab=tab||panelTab;$('#layout').classList.toggle('withpanel',wide());$('#panel').classList.add('open');$('#scrim').hidden=wide();renderPanel()}
+function closePanel(){$('#panel').classList.remove('open');$('#scrim').hidden=true;$('#layout').classList.remove('withpanel')}
+$('#pChar').onclick=()=>($('#panel').classList.contains('open')&&panelTab==='char'&&!wide())?closePanel():openPanel('char');
+$('#pMem').onclick=()=>($('#panel').classList.contains('open')&&panelTab==='mem'&&!wide())?closePanel():openPanel('mem');
+$('#pClose').onclick=closePanel;$('#scrim').onclick=closePanel;
+$('#tChar').onclick=()=>{panelTab='char';renderPanel()};$('#tMem').onclick=()=>{panelTab='mem';renderPanel()};
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').hidden)closeModal();else if(!wide())closePanel()}});
+matchMedia('(min-width:1000px)').addEventListener('change',()=>{if(!$('#play').hidden){wide()?openPanel():closePanel()}});
+const obsLink=rel=>`obsidian://open?vault=${encodeURIComponent(info.obsidianVault||'')}&file=${encodeURIComponent([info.folder,game.dir,rel].filter(Boolean).join('/'))}`;
+function renderPanel(){
+  if(!game)return;const c=game.char,s=game.st;
+  $('#tChar').setAttribute('aria-selected',panelTab==='char');$('#tMem').setAttribute('aria-selected',panelTab==='mem');
+  if(panelTab==='char'){
+    $('#pBody').innerHTML=`<div><h3 style="font-size:24px">${esc(c.name)}</h3><p class="muted" style="margin:4px 0 0">${esc(c.desc)}</p></div>
+    <div><div class="row" style="justify-content:space-between"><h3 style="margin:0">Health</h3><b>${s.health} / 10</b></div><div class="hp" style="margin-top:8px"><i style="width:${s.health*10}%"></i></div></div>
+    <div><h3>Skills</h3><div class="skills">${Object.entries(c.skills).map(([k,v])=>[k,Math.max(0,Math.min(5,v+(s.skillMod?.[k]||0)))]).map(([k,v])=>`<div class="sk"><div><div class="nm">${esc(k)}</div><div class="lv">${v} · ${LABELS[v]}</div></div>${pips(v)}</div>`).join('')}</div></div>
+    <div><h3>Inventory</h3>${s.inv.length?`<div class="chips">${s.inv.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`:'<p class="muted small" style="margin:0">Empty</p>'}</div>
+    <div><h3>Objective</h3>${s.noObj?`<p class="muted" style="margin:0">None: free play. The story follows your lead.</p><button class="btn sm" id="objOnBtn" style="margin-top:8px">Add the world's objective</button>`:`${objOf(s)?`<p style="margin:0">${esc(s.objective)}</p>`:`<p class="muted" style="margin:0">Secret. You will find it as you play.</p><button class="btn sm" id="revealObj" style="margin-top:8px">Reveal objective</button>`}<button class="btn sm ghost" id="objOffBtn" style="margin-top:8px">Play without an objective</button>
+      ${s.goals?.done?.length?`<p class="small" style="margin:8px 0 0"><b>Goals reached (${s.goals.done.length}):</b></p><ol class="small" style="margin:4px 0 0;padding-left:20px">${s.goals.done.map(d=>`<li>${esc(d.objective)} <span class="muted">(turn ${d.n})</span></li>`).join('')}</ol>`:''}
+      <label class="switch small" style="margin-top:8px"><input type="checkbox" id="goalsOn" ${s.goals?.on?'checked':''}> Keep the story going: when I reach a goal, a new one grows out of the story</label>`}</div>
+    ${(()=>{const tr=game.world.tracked||[];const vis=tr.filter(t=>t.shown||prefs.storyteller);return vis.length?`<div><h3>Tracked</h3><div class="chips">${vis.map(t=>`<span class="chip" title="${esc(t.desc||'')}">${esc(t.name)}: ${esc(String(s.tracked?.[t.name]??t.start))}${t.shown?'':' (hidden)'}</span>`).join('')}</div></div>`:''})()}
+    <div><h3>Location</h3><p style="margin:0">${esc(s.location||'Unknown')}</p></div>
+    <p class="small muted" style="margin:0">Rolls: skill plus one six-sided die, against difficulty plus 3. Meet it to succeed, miss by 1 or 2 for a partial success.</p>`;
+    return;
+  }
+  const m=s.mem,ix=new Map(m.events.map((e,i)=>[e,i]));
+  const evLi=(e,btn)=>`<li><span><small>Turn ${e.n}${e.time?' · '+esc(e.time):''}${e.direct?' · your direction':''}</small>${esc(e.text)}${e.direct?`<br><small><i>Direction: ${esc(e.direct)}</i></small>`:''}</span>${btn}</li>`;
+  $('#pBody').innerHTML=`<div class="icard" style="display:grid;gap:8px;padding:14px"><h3 style="margin:0">Live in Obsidian</h3><p class="small muted" style="margin:0">Every note here is a file in your vault, saved as you play. Edit them in Obsidian and Storyloom picks up the change as soon as you save.</p><div class="obs"><a class="btn sm pri" href="${esc(obsLink('Home.md'))}">Open in Obsidian</a></div></div>
+  <p class="small muted" style="margin:0">Each turn the storyteller reads the summary, the key events and the notes that matter right now, plus your recent turns word for word.</p>
+  <div><h3>Story so far</h3><textarea id="mSum" rows="6" placeholder="Older turns get summarized here as the story grows.">${esc(s.summary)}</textarea></div>
+  <div><h3>Standing directions</h3><ul class="list">${(s.plot||[]).map(p=>`<li><span>${esc(p.text)}</span><button data-plot="${esc(p.id)}" aria-label="Remove this direction">×</button></li>`).join('')||'<li><span class="muted">None. The storyteller keeps following these until you remove them.</span></li>'}</ul><div style="margin-top:8px"><button class="btn sm" id="addPlot">Add a standing direction</button></div></div>
+  <div><h3>Key events</h3><ul class="list">${m.events.filter(e=>e.key).map(e=>evLi(e,`<button data-key="${e.n}" data-on="0" aria-label="Remove from key events">×</button>`)).join('')||'<li><span class="muted">None yet. Star an event in the log to keep it for good.</span></li>'}</ul></div>
+  ${TYPES.map(t=>{const es=m.ents.filter(e=>e.type===t);return`<div><h3>${FOLDERS[t]}</h3><ul class="list">${es.map(e=>`<li><span><b>${esc(e.name)}</b> · ${esc(e.note)}</span><button class="ed" data-edit="${esc(e.name)}">Edit</button><button data-del="${esc(e.name)}" aria-label="Forget ${esc(e.name)}">×</button></li>`).join('')||'<li><span class="muted">None yet</span></li>'}</ul></div>`}).join('')}
+  <div><button class="btn sm" id="addNote">Add a note</button></div>
+  <div><h3>Event log</h3><ul class="list">${m.events.slice(-15).reverse().map(e=>evLi(e,`<button class="star" data-key="${e.n}" data-on="${e.key?0:1}" aria-label="${e.key?'Remove from key events':'Keep as a key event'}">${e.key?'★':'☆'}</button>`)).join('')||'<li><span class="muted">Nothing logged yet</span></li>'}</ul></div>
+  <div><label class="switch"><input type="checkbox" id="mSec" ${prefs.secret?'checked':''}> Show the storyteller's secret plan</label>${prefs.secret?`<div class="secret" style="margin-top:8px">${esc(s.secret||'Nothing planned yet.')}</div>`:''}</div>`;
+  $('#mSum').onchange=e=>mem({op:'summary',text:e.target.value});
+  $('#mSec').onchange=e=>{prefs.secret=e.target.checked;savePrefs();renderPanel()};
+  $('#addNote').onclick=()=>editNote(null);
+  $('#addPlot').onclick=()=>{modal(`<h2>Add a standing direction</h2><p class="small muted" style="margin:0">The storyteller follows this every turn until you remove it. For example: the innkeeper is secretly a spy.</p><textarea id="plT" rows="5" style="resize:vertical"></textarea><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="plSave">Add</button></div>`);$('#plSave').onclick=async()=>{const t=$('#plT').value.trim();if(!t)return;closeModal();await mem({op:'plotAdd',text:t})}};
+}
+$('#pBody').addEventListener('click',e=>{
+  const k=e.target.closest('[data-key]'),d=e.target.closest('[data-del]'),ed=e.target.closest('[data-edit]'),pl=e.target.closest('[data-plot]');
+  if(pl)return mem({op:'plotDel',id:pl.dataset.plot});
+  if(e.target.id==='goalsOn')return mem({op:'goals',on:e.target.checked});
+  if(e.target.closest('#objOffBtn'))return confirmBox('Play without an objective?','The story becomes free play: it follows your lead and never ends on a win. You can add the objective back any time.','Play without one',()=>mem({op:'objMode',mode:'none'}));
+  if(e.target.closest('#objOnBtn'))return mem({op:'objMode',mode:'secret'});
+  if(e.target.closest('#revealObj'))return confirmBox('Reveal the objective?','Your goal will show from now on. You can keep playing either way.','Reveal',()=>mem({op:'revealObj'}));
+  if(ed)return editNote(ed.dataset.edit);
+  if(k)return mem({op:'key',n:+k.dataset.key,on:k.dataset.on==='1'});
+  if(d)return confirmBox(`Forget ${d.dataset.del}?`,'Its note moves to a hidden removed folder inside this story, so nothing is lost for good.','Forget',()=>mem({op:'delEnt',name:d.dataset.del}));
+});
+function editNote(name){
+  const e=name?game.st.mem.ents.find(x=>x.name===name):{name:'',type:'character',note:''};if(!e)return;
+  modal(`<h2>${name?'Edit note':'Add a note'}</h2><div><label for="nName">Name</label><input type="text" id="nName" maxlength="60" value="${esc(e.name)}"></div><div><label for="nType">Type</label><select id="nType">${TYPES.map(t=>`<option value="${t}" ${t===e.type?'selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></div><div><label for="nNote">Note</label><textarea id="nNote" rows="4" maxlength="300">${esc(e.note)}</textarea></div><p class="small muted" style="margin:0">For longer notes, open this one in Obsidian. Anything you add under your own headings there is kept and read by the storyteller.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="nSave">Save</button></div>`);
+  $('#nSave').onclick=async()=>{const n=$('#nName').value.trim();if(!n){$('#nName').focus();return}closeModal();await mem({op:'putEnt',old:name,name:n,type:$('#nType').value,note:$('#nNote').value})};
+}
+
+/* ---------- narrator ---------- */
+function narOpts(sel){return Object.entries(narrs).map(([k,v])=>`<option value="${esc(k)}" ${k===sel?'selected':''}>${esc(v)}</option>`).join('')}
+// Read-aloud uses the device's built-in speech, so it works offline on PC and phone.
+const TTS={ok:'speechSynthesis' in window&&'SpeechSynthesisUtterance' in window,unlocked:false,last:''};
+const ttsVoices=()=>TTS.ok?speechSynthesis.getVoices():[];
+function pickVoice(){const v=ttsVoices();return v.find(x=>x.voiceURI===prefs.voice)||v.find(x=>x.default)||v.find(x=>/^en/i.test(x.lang))||v[0]||null}
+function chunks(t){const out=[];let cur='';for(const s of String(t||'').replace(/\s+/g,' ').match(/[^.!?…]+[.!?…]+["'”’)]*|\S[^.!?…]*$/g)||[]){if((cur+s).length>220&&cur){out.push(cur.trim());cur=''}cur+=s}if(cur.trim())out.push(cur.trim());return out}
+function speak(text,force){
+  if(!TTS.ok||(!prefs.read&&!force)||!text)return;
+  TTS.last=text;speechSynthesis.cancel();
+  const v=pickVoice(),parts=chunks(text);
+  parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p);if(v){u.voice=v;u.lang=v.lang}u.rate=+prefs.rate||1;u.onstart=updBar;if(i===parts.length-1){u.onend=updBar;u.onerror=updBar}speechSynthesis.speak(u)});
+  updBar();setTimeout(updBar,300);
+}
+function updBar(){
+  const b=$('#nBar');if(!b)return;b.hidden=!(TTS.ok&&prefs.read);if(b.hidden)return;
+  const on=speechSynthesis.speaking,paused=speechSynthesis.paused;
+  $('#nLbl').textContent=!on?'Narrator ready':paused?'Narrator paused':'Narrator reading';
+  $('#nPlay').textContent=on&&!paused?'Pause':'Play';$('#nPlay').disabled=!on&&!TTS.last&&!turns.length;$('#nSkip').disabled=!on;
+}
+$('#nPlay').onclick=()=>{if(!TTS.ok)return;if(speechSynthesis.speaking&&!speechSynthesis.paused)speechSynthesis.pause();else if(speechSynthesis.paused)speechSynthesis.resume();else speak(TTS.last||turns.at(-1)?.text,true);setTimeout(updBar,100)};
+$('#nSkip').onclick=()=>{if(TTS.ok)speechSynthesis.cancel();setTimeout(updBar,100)};
+$('#nAgain').onclick=()=>speak(turns.at(-1)?.text,true);
+if(TTS.ok){speechSynthesis.onvoiceschanged=()=>{const sel=$('#vVoice');if(sel&&!sel.options.length)fillVoices(sel)};setInterval(()=>{if(prefs.read&&!$('#play').hidden)updBar()},1000)}
+// Phones only allow speech after a tap, so the first tap quietly unlocks it.
+document.addEventListener('pointerdown',()=>{if(TTS.ok&&prefs.read&&!TTS.unlocked){TTS.unlocked=true;const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}},true);
+function fillVoices(sel){const v=ttsVoices(),cur=pickVoice();sel.innerHTML=v.map(x=>`<option value="${esc(x.voiceURI)}" ${cur&&x.voiceURI===cur.voiceURI?'selected':''}>${esc(x.name)} (${esc(x.lang)})</option>`).join('')||'<option value="">Default voice</option>'}
+function narratorBox(){
+  const n=game.st.narrator||{style:game.world.narrator||'world',person:game.world.narration||'second',custom:''};
+  modal(`<h2>Narrator</h2>
+  <div class="icard" style="padding:12px;display:grid;gap:12px"><b>How the story is written</b>
+  <div><label for="vNar">Narrator voice</label><select id="vNar">${narOpts(n.style)}</select></div>
+  <div><label for="vLen">How much each turn tells</label><select id="vLen">${[['short','Short (about 130 words)'],['medium','In-depth (about 280 words)'],['long','Long (about 450 words)'],['epic','Very long (about 700 words)']].map(([k,l])=>`<option value="${k}" ${(n.length||'medium')===k?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div><label for="vPer">Tell the story as</label><select id="vPer"><option value="second" ${n.person!=='third'?'selected':''}>You (second person)</option><option value="third" ${n.person==='third'?'selected':''}>${esc(game.char.name)} (third person)</option></select></div>
+  <div><label for="vNote">Extra note for the narrator</label><input type="text" id="vNote" maxlength="300" value="${esc(n.custom||'')}" placeholder="For example: more dialogue"></div>
+  <span class="small muted">Saved with this story. It applies from the next passage.</span></div>
+  <div class="icard" style="padding:12px;display:grid;gap:12px"><b>Read aloud</b>
+  ${TTS.ok?`<label class="switch"><input type="checkbox" id="vRead" ${prefs.read?'checked':''}> Read each new passage aloud</label>
+  <div><label for="vVoice">Voice</label><select id="vVoice"></select></div>
+  <div><label for="vRate">Speed <span id="vRateV">${(+prefs.rate||1).toFixed(1)}x</span></label><input type="range" id="vRate" min="0.6" max="1.6" step="0.1" value="${+prefs.rate||1}" style="width:100%"></div>
+  <div class="row"><button class="btn sm" id="vTest">Test the voice</button></div>
+  <span class="small muted">Uses the voices built into this device, so it works offline. This setting is kept on this device.</span>`:`<span class="muted">This browser has no built-in speech, so read-aloud isn't available here.</span>`}</div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="vSave">Save</button></div>`);
+  if(TTS.ok){fillVoices($('#vVoice'));$('#vRate').oninput=e=>$('#vRateV').textContent=(+e.target.value).toFixed(1)+'x';
+    $('#vTest').onclick=()=>{prefs.voice=$('#vVoice').value||prefs.voice;prefs.rate=+$('#vRate').value;speak(turns.at(-1)?.text?chunks(turns.at(-1).text)[0]:'The story begins.',true)}}
+  $('#vSave').onclick=async()=>{
+    if(TTS.ok){prefs.read=$('#vRead').checked;prefs.voice=$('#vVoice').value||prefs.voice;prefs.rate=+$('#vRate').value;savePrefs();if(!prefs.read)speechSynthesis.cancel()}
+    const nb={op:'narrator',style:$('#vNar').value,person:$('#vPer').value,custom:$('#vNote').value.trim(),length:$('#vLen').value};
+    closeModal();
+    if(nb.style!==n.style||nb.person!==n.person||nb.custom!==(n.custom||''))await mem(nb);else updBar();
+  };
+}
+$('#pVoice').onclick=()=>game&&narratorBox();
+$('#pNotes').onclick=()=>game&&notesBox();
+
+/* ---------- modal and menu ---------- */
+function modal(html){$('#mBox').innerHTML=html;$('#modal').hidden=false;$('#mBox').querySelector('button,input,a')?.focus()}
+function closeModal(){$('#modal').hidden=true;if(typeof scanAbort!=='undefined'&&scanAbort){scanAbort.abort();scanAbort=null}}
+$('#modal').onclick=e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal()};
+function confirmBox(title,body,okText,fn){modal(`<h2>${esc(title)}</h2><p class="muted" style="margin:0">${esc(body)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="mOk" style="--w:var(--bad)">${esc(okText)}</button></div>`);$('#mOk').onclick=async()=>{closeModal();await fn()}}
+$('#pMenu').onclick=()=>{
+  const a=info.ai||{};
+  modal(`<h2>Menu</h2>
+  <div class="icard" style="padding:12px"><b>Storyteller:</b> ${esc(info.backend)} (${esc(info.model)})<br><span class="small muted">${esc(a.note||'')}. Change it in config.json and restart Storyloom.</span>${info.gpu&&info.gpu.share<0.1?`<p class="small" style="margin:6px 0 0">The storyteller is running on your processor (this PC has no graphics card it can use), so turns take a while. A small model like llama3.2:3b is several times faster: run setup.bat again to switch.</p>`:info.gpu&&info.gpu.share<0.9?`<p class="small" style="margin:6px 0 0">Only ${Math.round(info.gpu.share*100)}% of the model fits on your graphics card, so turns are slower. Close ComfyUI or other programs, or pick a smaller model.</p>`:''}</div>
+  <div><b>Scene pictures</b>${info.images?.enabled?`<div class="row" style="margin-top:6px">${[['off','Off'],['key','Big moments'],['every','Every turn']].map(([v,l])=>`<label class="switch"><input type="radio" name="imgMode" value="${v}" ${info.images.mode===v?'checked':''}> ${l}</label>`).join('')}</div><p class="small muted" style="margin:4px 0 0">${esc(info.images.note||'')}. Pictures are drawn by the image app on your PC and saved in your vault with each turn.</p>`:`<p class="small muted" style="margin:4px 0 0">Not set up yet. If ComfyUI is running on this PC, press Test pictures and Storyloom will find it.</p>`}<div class="row" style="margin-top:6px"><button class="btn sm" id="mPicTest">Test pictures</button></div><div id="mPicRes" class="small" role="status"></div></div>
+ ${info.models?`<div class="icard" style="padding:12px;display:grid;gap:8px"><b>Models</b><span class="small muted">A model for each job. Smaller models are faster; on a PC without a graphics card, 3B models such as llama3.2:3b and qwen2.5:3b work best.</span>
+  ${[['model','Storyteller (writes the story and keeps the records)',false],['scanModel','Story scanning',true],['helperModel','Quick jobs (the rules check for each action)',true]].map(([k,l,same])=>`<div><label for="md_${k}">${l}</label><select id="md_${k}">${same?`<option value="" ${!info.models[k]?'selected':''}>Same as the storyteller</option>`:''}${[...new Set([...(info.models.installed||[]),info.models[k]].filter(Boolean))].map(n=>`<option value="${esc(n)}" ${n===info.models[k]?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`).join('')}
+  <span class="small muted" id="mdS" role="status">${(info.models.installed||[]).length?'':'No models were found in Ollama. '}To add a model, run for example <code>ollama pull qwen2.5:3b</code> in PowerShell, then reopen this menu.</span></div>`:''}
+  <div><label class="switch"><input type="checkbox" id="mStory" ${prefs.storyteller?'checked':''}> Storyteller mode</label><p class="small muted" style="margin:4px 0 0">Shows Edit text and Secret info on each turn.</p></div>
+  <div><b>Saving</b><p class="small muted" style="margin:4px 0 0">Every turn is saved to disk the moment it finishes, and a full backup is kept every few turns.</p></div>
+  <div class="row"><button class="btn" id="mSave">Save game</button><button class="btn" id="mBackups">Load a save</button><button class="btn" id="mOngoing">Ongoing games</button></div>
+  <div class="row"><button class="btn" id="mExport">Export story</button><button class="btn" id="mNotes">Notes</button><button class="btn" id="mNar">Narrator settings</button><a class="btn" href="${esc(obsLink('Home.md'))}">Open in Obsidian</a></div>
+  <div class="row"><button class="btn" id="mRestart">Restart adventure</button><button class="btn" id="mDel">Delete story</button></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn pri" data-close>Done</button></div>`);
+  $('#mBox').querySelectorAll('[name=imgMode]').forEach(r=>r.onchange=async()=>{try{await api('/api/settings',{method:'POST',body:{imageMode:r.value}});info.images.mode=r.value}catch(e){errBox(e.message)}});
+  $('#mPicTest').onclick=async()=>{const b=$('#mPicTest'),o=$('#mPicRes');b.disabled=true;o.innerHTML='<span class="status"><span class="spin"></span>Drawing a test picture. The first one after starting ComfyUI can take a minute or two while it loads the model…</span>';
+    try{const r=await api('/api/pictures/test',{method:'POST'});info.images={...(info.images||{}),enabled:r.enabled,mode:r.mode||info.images?.mode,note:r.health?.note};
+      o.innerHTML=r.ok?`<p style="margin:6px 0">It works: a picture in ${r.seconds} seconds from ${esc(r.url)}, using ${esc(r.model||'the image app')}.${r.mode==='off'?' Picture mode is Off, so choose Big moments or Every turn above.':''}</p><img src="${r.image}" alt="Test picture" style="max-width:100%;border-radius:8px">`
+        :`<p style="margin:6px 0">${esc(r.error)}</p>${r.url?`<p class="muted" style="margin:0">Image app: ${esc(r.url)}${r.models?.length?`. Models it has: ${esc(r.models.slice(0,6).join(', '))}${r.model?`. Picked: ${esc(r.model)}`:''}`:''}.</p>`:''}`}
+    catch(e){o.textContent=e.message}b.disabled=false};
+  $('#mBackups').onclick=showBackups;$('#mNar').onclick=narratorBox;$('#mNotes').onclick=notesBox;$('#mExport').onclick=exportBox;
+  $('#mStory').onchange=e=>{prefs.storyteller=e.target.checked;savePrefs();renderFeed()};
+  ['model','scanModel','helperModel'].forEach(k=>{const el=$('#md_'+k);if(el)el.onchange=async()=>{try{const r=await api('/api/settings',{method:'POST',body:{models:{[k]:el.value}}});info.models=r.models;info.model=r.models.model;$('#mdS').textContent='Saved. The next turn uses it.'}catch(e){$('#mdS').textContent=e.message}}});
+  $('#mOngoing').onclick=()=>{closeModal();if(TTS.ok)speechSynthesis.cancel();closePanel();show('home');reload()};
+  $('#mSave').onclick=()=>{modal(`<h2>Save game</h2><p class="small muted" style="margin:0">A named save keeps this point in the story for good. Rolling backups are kept too.</p><div><label for="svN">Name</label><input type="text" id="svN" maxlength="60" value="Turn ${game.st.turn}"></div><span class="small muted" id="svS" role="status"></span><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="svGo">Save</button></div>`);
+    $('#svGo').onclick=async()=>{try{await api(`/api/games/${encodeURIComponent(game.id)}/save`,{method:'POST',body:{name:$('#svN').value}});$('#svS').textContent='Saved. Find it under Load a save.';$('#svGo').disabled=true}catch(e){$('#svS').textContent=e.message}}};
+  $('#mRestart').onclick=()=>confirmBox('Restart this adventure?','The story starts over with the same character. A backup of the current story is saved first.','Restart',async()=>{try{take(await api(`/api/games/${encodeURIComponent(game.id)}/restart`,{method:'POST'}));lastErr=null;renderFeed();renderPanel();runTurn(null)}catch(e){errBox(e.message)}});
+  $('#mDel').onclick=()=>confirmBox('Delete this story?','Its folder moves to .storyloom-trash inside your Storyloom folder, so you can still get it back by hand.','Delete',async()=>{try{await api('/api/games/'+encodeURIComponent(game.id),{method:'DELETE'});game=null;closePanel();show('home');reload()}catch(e){errBox(e.message)}});
+};
+async function showBackups(){
+  let list=[];try{list=(await api(`/api/games/${encodeURIComponent(game.id)}/backups`)).backups}catch(e){return errBox(e.message)}
+  const saves=list.filter(b=>b.saved),rolling=list.filter(b=>!b.saved);
+  const li=b=>`<li><span><b>${b.saved?esc(b.name||'Saved game'):'Turn '+b.turn}</b><small>${b.saved?'Turn '+b.turn+' · ':''}${esc(new Date(b.savedAt).toLocaleString())}${b.saved?'':' · '+esc(b.reason)}</small></span><button class="ed" data-file="${esc(b.file)}">Load</button></li>`;
+  modal(`<h2>Load a save</h2><p class="small muted" style="margin:0">Loading saves a backup of the story as it is now first, so you can always come back.</p><h3 style="margin:0">Saved games</h3><ul class="list">${saves.map(li).join('')||'<li><span class="muted">No named saves yet. Use Save game in the menu.</span></li>'}</ul><h3 style="margin:0">Backups</h3><ul class="list">${rolling.map(li).join('')||'<li><span class="muted">No backups yet</span></li>'}</ul><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Close</button></div>`);
+  $('#mBox').querySelectorAll('[data-file]').forEach(b=>b.onclick=async()=>{closeModal();try{take(await api(`/api/games/${encodeURIComponent(game.id)}/restore`,{method:'POST',body:{file:b.dataset.file}}));lastErr=null;renderFeed();renderPanel()}catch(e){errBox(e.message)}});
+}
+
+function notesBox(){
+  const nt=game.st.notes||{mine:'',ai:''};let tab='mine';
+  modal(`<h2>Notes</h2><div class="ptabs" role="tablist" style="padding:0;border:0"><button class="t" role="tab" id="ntMine" aria-selected="true">Your notes</button><button class="t" role="tab" id="ntAi" aria-selected="false">For the storyteller AI</button></div>
+  <p class="small muted" id="ntHelp" style="margin:0"></p><textarea id="ntT" rows="12" style="font-family:inherit"></textarea>
+  <p class="small muted" style="margin:0">Markdown works: **bold**, *italic*, and lines starting with - for lists. These are also in Notes.md in your vault.</p>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="ntS">Save</button></div>`);
+  const val={mine:nt.mine||'',ai:nt.ai||''};
+  const set=t=>{val[tab]=$('#ntT').value;tab=t;$('#ntMine').setAttribute('aria-selected',t==='mine');$('#ntAi').setAttribute('aria-selected',t==='ai');$('#ntT').value=val[t];$('#ntHelp').textContent=t==='mine'?'Just for you. Never sent to the AI.':'Sent to the storyteller every turn. Use it for facts, tone or plans you want it to keep.'};
+  $('#ntT').value=val.mine;$('#ntHelp').textContent='Just for you. Never sent to the AI.';
+  $('#ntMine').onclick=()=>set('mine');$('#ntAi').onclick=()=>set('ai');
+  $('#ntS').onclick=async()=>{val[tab]=$('#ntT').value;closeModal();await mem({op:'notes',mine:val.mine,ai:val.ai})};
+}
+function exportBox(){
+  const first=turns[0]?.n??0,N=turns.at(-1)?.n??0;
+  modal(`<h2>Export story</h2><p class="small muted" style="margin:0">Saves the story as one Markdown file, a heading for each turn, in order.</p>
+  <div class="row"><div><label for="exF">From turn</label><input type="number" id="exF" min="${first}" max="${N}" value="${first}"></div><div><label for="exT">To turn</label><input type="number" id="exT" min="${first}" max="${N}" value="${N}"></div></div>
+  <label class="switch small"><input type="checkbox" id="exS"> Include each turn's secret info</label><span class="small muted" id="exM" role="status"></span>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="exGo">Export</button></div>`);
+  $('#exGo').onclick=async()=>{try{const q=new URLSearchParams({from:$('#exF').value,to:$('#exT').value,secret:$('#exS').checked?'1':'0'});
+    const r=await fetch(`/api/games/${encodeURIComponent(game.id)}/export?${q}`,{headers:{'x-storyloom-key':KEY}});if(!r.ok)throw new Error('The export failed ('+r.status+').');
+    const blob=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${game.world.title} - ${game.char.name}.md`.replace(/[\\/:*?"<>|]/g,'');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    $('#exM').textContent='Exported. Check your Downloads folder.'}catch(e){$('#exM').textContent=e.message}};
+}
+
+/* ---------- live updates from the server ---------- */
+try{
+  const es=new EventSource('/api/events?key='+encodeURIComponent(KEY));
+  es.onmessage=async ev=>{const d=JSON.parse(ev.data);if(d.type==='scan'){if(d.removed){scanJobs=scanJobs.filter(x=>x.id!==d.removed);renderScans();return}const prev=upsertScan(d.job);if(d.job.world&&(!prev||prev.world?.at!==d.job.world.at)&&!$('#home').hidden&&$('#modal')?.hidden!==false)reload();return}if((d.type==='memory'||d.type==='picture')&&game&&d.gameId===game.id&&!busy){try{take(await api('/api/games/'+encodeURIComponent(game.id)));renderFeed();renderPanel()}catch{}}};
+}catch{}
+
+reload();loadScans();
+// A slow check as well as the live updates, in case the live connection drops during a long scan.
+setInterval(()=>{if(scanJobs.some(j=>['queued','reading','summarizing','building'].includes(j.status)))loadScans()},4000);
+}
+</script>
+</body>
+</html>

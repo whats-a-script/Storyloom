@@ -1,0 +1,12 @@
+# Your own settings (vault path, models, phone access key). setup.bat makes this file.
+config.json
+config.json.bak
+
+# The fallback vault Storyloom makes here when config.json has no vault path.
+# Your stories, worlds and scans live in your Obsidian vault, not in this folder.
+vault/
+
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
