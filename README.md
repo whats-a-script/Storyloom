@@ -178,13 +178,17 @@ Storyloom can draw a picture of the scene and show it above the passage. It uses
 - **Where they go:** each picture is saved in the story's `Pictures` folder in your vault and shown in that day's session log in Obsidian.
 - **Art style:** a world file can set the look with `art:`, for example `art: "moody watercolor"`. The starter worlds each have one.
 - **Sharing the graphics card:** Ollama and the image app use the same card. On cards under 16 GB, setup turns on `unloadOllama`, which frees Ollama's memory before each picture; the next turn then takes a few seconds longer to start. If turns feel slow, use Big moments or a smaller storyteller model.
-- **If the image app isn't running:** the story carries on without the picture and shows a short note. Start ComfyUI and press Draw this scene.
-- Picture settings live under `images` in `config.json`: `backend` (comfyui, a1111 or none), `url`, `mode`, `width`, `height`, `steps`, `checkpoint` (leave empty to use the first model ComfyUI has) and `unloadOllama`.
+- **Test pictures:** in the app menu, under Scene pictures, press **Test pictures**. Storyloom finds the image app (ComfyUI's desktop app uses port 8000, the portable one 8188), draws one picture and shows it, or tells you exactly what went wrong, in ComfyUI's own words where it gave a reason. If pictures were never set up on this PC and ComfyUI is running, the test sets them up.
+- **The image model:** put a full checkpoint, such as `sd_xl_base_1.0.safetensors`, in ComfyUI's `models\checkpoints` folder, then press Refresh in ComfyUI or restart it. Storyloom picks an SDXL model if there is one and never the refiner, an inpainting model or a VAE. Models in the `diffusion_models` folder (Flux, for example) need a different setup and aren't used. A Stable Diffusion 1.5 model is drawn at 768 by 432 so people don't come out doubled.
+- **If the image app isn't running:** the story carries on without the picture and shows a short note. Start ComfyUI and press Draw this scene. If ComfyUI has moved to another port, Storyloom finds it and remembers it for this PC.
+- **The first picture is the slowest:** ComfyUI loads the model the first time, which can take a minute or two. Storyloom waits up to 5 minutes (`timeoutSec`).
+- Picture settings live under `images` in `config.json` (or this PC's profile): `backend` (comfyui, a1111 or none), `url`, `mode`, `width`, `height`, `steps`, `checkpoint` (a file name to use one model in particular), `timeoutSec` and `unloadOllama`.
 
 ## The narrator
 
 Press the speaker button at the top of a story, or open the menu and pick **Narrator settings**.
 
+- **How much each turn tells:** **In-depth** (about 280 words, the default) goes into what the scene looks and sounds like, what the other characters do and say, and what the action leads to. **Short** (about 130 words), **Long** (about 450) and **Very long** (about 700) are there too. Longer passages take longer to write, and Storyloom keeps fewer earlier turns word for word in the storyteller's view to make room.
 - **Narrator voice:** how the story is written. Pick the world's own style, or classic fantasy, grim and terse, cozy, humorous, noir, epic or horror. You can also tell it the story as "you" or with your character's name, and add a short note like "more dialogue". You choose this when you start a story, and you can change it any time. It's saved with the story.
 - **Read aloud:** reads each new passage out loud with a voice you pick, at the speed you pick. Play, Pause, Skip and Read again sit above the action box. It uses the voices built into your PC or phone, so it works offline. This setting is kept per device.
 - A world file can set its default voice with `narrator:` (world, fantasy, grim, cozy, humorous, noir, epic or horror) and `narration:` (second or third).

@@ -11,7 +11,7 @@ import { TEMPLATE } from './lib/worldfiles.js';
 import { scanStory } from './lib/scan.js';
 import { ScanJobs } from './lib/scanjob.js';
 import { createImages, picFile, picRe, MODES } from './lib/images.js';
-import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt } from './lib/engine.js';
+import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens } from './lib/engine.js';
 import { createAI, stopped } from './lib/ai.js';
 import { Store, unTurn } from './lib/store.js';
 
@@ -48,7 +48,8 @@ if (cfg.allowPhone && !raw.accessKey) { raw.accessKey = crypto.randomBytes(6).to
 cfg.accessKey = raw.accessKey;
 
 let ai = createAI(cfg.ai);
-const images = createImages(cfg.images, cfg.ai, m => say(m));
+// When the image app turns up at another address (or for the first time), remember it for this PC.
+const images = createImages(cfg.images, cfg.ai, m => say(m), f => { cfg.images = { ...cfg.images, ...f }; saveMine(p => { p.images = { ...(cfg.images || {}), ...(p.images || {}), backend: f.backend, url: f.url, mode: f.mode }; }); });
 // Scanning can use another backend (for example "scanBackend": "claude" for speed on a PC without a graphics card).
 let scanAI = makeScanAI();
 function makeScanAI() { return cfg.ai.scanBackend && cfg.ai.scanBackend !== (cfg.ai.backend || 'ollama') ? createAI({ ...cfg.ai, backend: cfg.ai.scanBackend }) : ai; }
@@ -137,7 +138,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     const resume = !action && !direct && !e.turns.length && g.world.resumeText;
     let text;
     if (resume) { text = g.world.resumeText; out({ type: 'text', text }); }
-    else text = (await ai.stream(narratePrompt(g, e.turns, action, ev, cfg.memory, direct), t => out({ type: 'text', text: t }), ac.signal)).trim();
+    else text = (await ai.stream(narratePrompt(g, e.turns, action, ev, cfg.memory, direct), t => out({ type: 'text', text: t }), ac.signal, { maxTokens: storyTokens(g, cfg.ai) })).trim();
     if (!text) throw new Error('The storyteller returned nothing. Try again.');
     out({ type: 'status', text: 'Updating memory…' });
     let j = null; try { j = await ai.json(statePrompt(g, action, ev, text, direct), ac.signal); } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
@@ -305,6 +306,14 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { models: await modelInfo() });
       }
       return send(res, 200, { mode: images.mode });
+    }
+    if (p[0] === 'pictures' && p[1] === 'test' && M === 'POST') {
+      const file = path.join(store.root, '.storyloom-test.png'); try { fs.rmSync(file, { force: true }); } catch {}
+      say('Testing pictures...');
+      const r = await images.test(file);
+      if (r.ok) { r.image = 'data:image/png;base64,' + fs.readFileSync(file).toString('base64'); try { fs.rmSync(file, { force: true }); } catch {} }
+      say(r.ok ? `Test picture made in ${r.seconds}s with ${r.model || 'the image app'} at ${r.url}.` : 'Test picture failed: ' + r.error);
+      return send(res, 200, { ...r, enabled: images.enabled, health: await images.health() });
     }
     if (p[0] === 'scans') {
       if (!p[1] && M === 'GET') return send(res, 200, { jobs: scans.list() });

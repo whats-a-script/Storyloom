@@ -388,6 +388,7 @@ try {
     if (YesNo 'Use it for Storyloom scene pictures?') { Use-Images $cfg $found.Backend $found.Url $gb; Ok 'Pictures are on for big moments. You can change that in the app menu.' }
   } elseif ($setUp) {
     Ok "Pictures are set up to use $($cfg.images.url). Start that app whenever you want pictures."
+    if (-not $cpuOnly -and $cfg.images.mode -eq 'off') { Set-Prop $cfg.images 'mode' 'key'; Ok 'Pictures were turned off (they were set up on a PC without a graphics card). They are on again for big moments on this PC.' }
   } else {
     Say '  Storyloom can draw a picture of the scene at big moments, using ComfyUI, a free image app that runs on your graphics card.'
     Say '  It shares the card with Ollama, so turns can slow down on smaller cards. You can turn pictures off in the app any time.'
