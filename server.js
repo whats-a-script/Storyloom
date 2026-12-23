@@ -239,6 +239,7 @@ const cleanDir = v => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ')
 function setStats(e, b) {
   const g = e.meta, s = g.st, next = { ...(s.stats || {}) };
   if (typeof b.rolls === 'boolean') next.rolls = b.rolls;
+  if (b.die != null && b.die !== '') { if (![20, 24].includes(+b.die)) throw new Error('The die can be a d20 or a d24.'); next.die = +b.die; }
   if (typeof b.health === 'boolean') { next.health = b.health; if (b.health && s.ended === 'defeat' && s.health <= 0) s.health = 1; }
   if (Number.isFinite(+b.hp) && b.hp !== null && b.hp !== '') s.health = Math.max(0, Math.min(10, Math.round(+b.hp)));
   if (Array.isArray(b.skills)) {
