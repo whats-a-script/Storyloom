@@ -89,6 +89,15 @@ Other settings under `"ai"`:
 - **Storyteller mode** (in the menu) adds **Edit text** and **Secret info** to every turn. Edit text rewrites what happened (the old text is kept with the turn). Secret info shows the storyteller's hidden plan at that turn.
 - **Notes** (the pencil button) has two tabs. **Your notes** are just for you and are never sent to the AI. **For the storyteller AI** is sent with every turn. Both are also in `Notes.md` in your vault.
 
+## Stats: change them or turn them off
+
+Each story keeps its own stats in its save, so changing them never touches the world file or your other stories.
+
+- **When you start a story,** the **Use stats** box under the skills turns skills, dice rolls and health on or off for that story. Leave it ticked to use the story's own setting (a story can start with dice rolls off, like The Lantern Bakery).
+- **During play,** press **Edit stats** in the character panel. You can turn **dice rolls and skill checks** on or off, turn **health** on or off and set it, rename a skill, change its level (0 to 5), untick a skill to leave it out of play, add skills (up to 8) or remove them, and turn tracked values on or off and set them. Changes apply from the next turn.
+- **With dice rolls off,** there is no rules check or roll: the storyteller decides what happens and still lets some attempts go wrong. **With health off,** nobody loses health and the story can't end by your health running out.
+- A world file can start its stories with `rolls: false` or `health: false` at the top.
+
 ## Saving, loading and exporting
 
 - **Save game** in the menu keeps a named save for good. **Load a save** lists your saves and the rolling backups.
@@ -99,6 +108,16 @@ Other settings under `"ai"`:
 ## Worlds and Add story (no rebuild needed)
 
 Every story world is a plain Markdown file in your vault, in `Storyloom/Worlds`. The first time Storyloom starts it puts the starter worlds there (The Drowned Names of Vael and the others) plus `_Template.md`.
+
+Version 16 adds seven stories that start in the middle of things: the opening turn is the passage where the story stops, and you play on from there. Each is added once, even to a vault you already have, so one you remove stays removed.
+
+- **Hexware: Patch Notes** (modern witchcraft thriller, told as "I"): a Portland hacker sold a coven's spell repository and woke up rewritten.
+- **Hexware: Thirty-Day Free Trial** (small-town comedy): a mechanic has one day left to pick a plan in a witch-run wish app.
+- **Hexware: Cold Boot** (techno-witch espionage): a corporate fixer erased by a witch's ward has to run with the engineer he came to rob.
+- **Ghost Signal** (deep-sea sci-fi): a module sealed for six years starts messaging you by name.
+- **The Cartographer's Debt** (age-of-sail adventure): your father's last chart shows an island that isn't on any other map.
+- **Saltgrass Station** (weird western): a stranger walked in off the salt flats, and a dead telegraph line has a warning.
+- **The Lantern Bakery** (cozy fantasy, dice off): rekindle a star-lantern before the guild inspector arrives at dawn.
 
 To add a new story, pick one of these:
 
@@ -189,9 +208,9 @@ Storyloom can draw a picture of the scene and show it above the passage. It uses
 Press the speaker button at the top of a story, or open the menu and pick **Narrator settings**.
 
 - **How much each turn tells:** **In-depth** (about 280 words, the default) goes into what the scene looks and sounds like, what the other characters do and say, and what the action leads to. **Short** (about 130 words), **Long** (about 450) and **Very long** (about 700) are there too. Longer passages take longer to write, and Storyloom keeps fewer earlier turns word for word in the storyteller's view to make room.
-- **Narrator voice:** how the story is written. Pick the world's own style, or classic fantasy, grim and terse, cozy, humorous, noir, epic or horror. You can also tell it the story as "you" or with your character's name, and add a short note like "more dialogue". You choose this when you start a story, and you can change it any time. It's saved with the story.
+- **Narrator voice:** how the story is written. Pick the world's own style, or classic fantasy, grim and terse, cozy, humorous, noir, epic or horror. You can also tell it the story as "you", with your character's name or as "I", and add a short note like "more dialogue". You choose this when you start a story, and you can change it any time. It's saved with the story.
 - **Read aloud:** reads each new passage out loud with a voice you pick, at the speed you pick. Play, Pause, Skip and Read again sit above the action box. It uses the voices built into your PC or phone, so it works offline. This setting is kept per device.
-- A world file can set its default voice with `narrator:` (world, fantasy, grim, cozy, humorous, noir, epic or horror) and `narration:` (second or third).
+- A world file can set its default voice with `narrator:` (world, fantasy, grim, cozy, humorous, noir, epic or horror) and `narration:` (second, third or first). Add `tense: past` for a story told in the past tense, so new turns match it.
 
 If you want nicer voices later, a local voice engine like Piper could be added. It isn't built in yet.
 
