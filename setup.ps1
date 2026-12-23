@@ -450,6 +450,11 @@ try {
     Ok 'Shortcut added.'
   } else { Say '  Skipped. You can always start Storyloom with start.bat in this folder.' }
 
+  # Update Storyloom uses Git to download new versions and sign in to GitHub. Optional.
+  if (-not (Has-Command 'git')) {
+    Say '  Update Storyloom (in the app menu) works best with Git, which signs in to GitHub for you.'
+    [void](Install-WithWinget 'Git.Git' 'Git' 'https://git-scm.com/download/win')
+  }
   # 8. Start
   Step 8 'Starting Storyloom'
   $port = 3000; if ($cfg.port) { $port = [int]$cfg.port }
@@ -469,6 +474,7 @@ try {
   Say '  - To play on your phone, open the phone link shown in that window while your phone is on the same Wi-Fi.'
   Say '  - The first time, Windows may ask whether Node.js can use the network. Choose Allow on private networks.'
   Say '  - Run this setup again any time to change the model or vault.'
+  Say '  - To get a new version, press Update Storyloom in the menu (or run update.bat). You do not need to run setup again.'
 }
 catch {
   Write-Host ''

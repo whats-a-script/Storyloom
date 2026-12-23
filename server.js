@@ -15,6 +15,7 @@ import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldP
 import { findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
 import { Store, unTurn } from './lib/store.js';
+import { createUpdater } from './lib/updater.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 if (+process.versions.node.split('.')[0] < 22) { console.error(`Storyloom needs Node.js 22 or newer. You have ${process.versions.node}. Get the LTS version from https://nodejs.org`); process.exit(1); }
@@ -322,7 +323,21 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => { clearInterval(ping); clients.delete(res); }); return;
     }
     if (p[0] === 'state' && M === 'GET') {
-      return send(res, 200, { info: { backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: { enabled: images.enabled, backend: images.backend, mode: images.mode, ...(await images.health()) }, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
+      return send(res, 200, { info: { backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: { enabled: images.enabled, backend: images.backend, mode: images.mode, ...(await images.health()) }, version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
+    }
+    if (p[0] === 'update') {
+      if (!isLocal(req)) return fail(res, 403, 'Updates can only be started on the PC that runs Storyloom.');
+      if (p[1] === 'check' && M === 'POST') return send(res, 200, { update: await checkUpdate() });
+      if (!p[1] && M === 'POST') {
+        if (scans.running || [...store.entries.values()].some(e => e.busy || e.painting?.size)) return fail(res, 400, 'Wait for the current turn or scan to finish, then update.');
+        say('Updating Storyloom...');
+        const r = await updater.apply(); updateInfo = { current: r.to, latest: r.to, available: false, at: Date.now() };
+        // start.bat restarts Storyloom on exit code 75. An older start.bat picks up the new one's restart lines too.
+        const restart = r.changed && (process.env.STORYLOOM_LOOP === '1' || process.platform === 'win32');
+        send(res, 200, { ...r, restart });
+        if (restart) { say('Restarting with the new version...'); setTimeout(() => process.exit(75), 400); }
+        return;
+      }
     }
     if (p[0] === 'settings' && M === 'POST') {
       const b = await body(req);
@@ -452,6 +467,18 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) fail(res, 400, err.message || 'Something went wrong.'); else res.end();
   }
 });
+
+// Update Storyloom: check for a newer version on GitHub and install it, keeping settings, worlds and saves.
+const upCfg = cfg.update || {};
+const updater = createUpdater(here, { repo: upCfg.repo, branch: upCfg.branch, token: upCfg.token, url: upCfg.url, api: upCfg.api, method: upCfg.method, log: say });
+let updateInfo = null, justUpdated = null;
+async function checkUpdate() { try { updateInfo = { ...(await updater.check()), at: Date.now() }; } catch (err) { updateInfo = { current: updater.version(), error: err.message, at: Date.now() }; } push({ type: 'update', update: updateInfo }); return updateInfo; }
+{ // The first start after an update says what changed.
+  const vf = path.join(here, '.storyloom-version.json'), last = readJSON(vf, null), now = updater.version();
+  if (last?.version && last.version !== now) { let cl = ''; try { cl = updater.changes(fs.readFileSync(path.join(here, 'CHANGELOG.md'), 'utf8'), last.version, now); } catch {} justUpdated = { from: last.version, to: now, changes: cl }; }
+  if (last?.version !== now) try { atomicWrite(vf, JSON.stringify({ version: now })); } catch {}
+}
+if (upCfg.check !== false) setTimeout(checkUpdate, 15000).unref?.();
 
 const host = cfg.allowPhone ? '0.0.0.0' : '127.0.0.1';
 server.listen(cfg.port || 3000, host, async () => {

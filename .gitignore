@@ -10,3 +10,8 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# Made by Update Storyloom
+.storyloom-version.json
+.storyloom-files.json
+.storyloom-update-backup/
