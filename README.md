@@ -89,6 +89,15 @@ Other settings under `"ai"`:
 - **Storyteller mode** (in the menu) adds **Edit text** and **Secret info** to every turn. Edit text rewrites what happened (the old text is kept with the turn). Secret info shows the storyteller's hidden plan at that turn.
 - **Notes** (the pencil button) has two tabs. **Your notes** are just for you and are never sent to the AI. **For the storyteller AI** is sent with every turn. Both are also in `Notes.md` in your vault.
 
+## Story mode and RPG mode
+
+When you start a story, **How to play** picks one of two modes. You can switch any time in **Edit stats** (or by tapping the mode at the top of the character panel), and the choice is saved with the story.
+
+- **Story mode:** no dice. The storyteller decides what happens from your action, your character and the situation, and still lets some attempts go wrong. Skills still shape what it writes.
+- **RPG mode:** risky actions get a skill check with a d24 (or d20), as described below.
+
+A world file can start its stories in Story mode with `rolls: false` at the top (The Lantern Bakery does).
+
 ## Skill checks: d24 plus modifiers
 
 Risky actions get a skill check that works like D&D. The game rolls a **d24**, adds the skill's modifier and any bonus or penalty for the situation, and compares the total with a target number. The roll happens in code, so the AI can't fudge it.
@@ -104,9 +113,9 @@ Risky actions get a skill check that works like D&D. The game rolls a **d24**, a
 
 Each story keeps its own stats in its save, so changing them never touches the world file or your other stories.
 
-- **When you start a story,** the **Use stats** box under the skills turns skills, dice rolls and health on or off for that story. Leave it ticked to use the story's own setting (a story can start with dice rolls off, like The Lantern Bakery).
-- **During play,** press **Edit stats** in the character panel. You can turn **dice rolls and skill checks** on or off, turn **health** on or off and set it, rename a skill, change its level (0 to 5), untick a skill to leave it out of play, add skills (up to 8) or remove them, and turn tracked values on or off and set them. Changes apply from the next turn.
-- **With dice rolls off,** there is no rules check or roll: the storyteller decides what happens and still lets some attempts go wrong. **With health off,** nobody loses health and the story can't end by your health running out.
+- **When you start a story,** **How to play** picks Story mode (no dice) or RPG mode (dice rolls for risky actions).
+- **During play,** press **Edit stats** in the character panel. You can switch between **Story mode and RPG mode**, pick the die, turn **health** on or off and set it, rename a skill, change its level (0 to 5), untick a skill to leave it out of play, add skills (up to 8) or remove them, and turn tracked values on or off and set them. Changes apply from the next turn.
+- **In Story mode,** there is no rules check or roll: the storyteller decides what happens and still lets some attempts go wrong. **With health off,** nobody loses health and the story can't end by your health running out.
 - A world file can start its stories with `rolls: false` or `health: false` at the top.
 
 ## Saving, loading and exporting
