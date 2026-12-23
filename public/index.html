@@ -152,7 +152,10 @@ footer{padding:30px 16px calc(30px + var(--safe-b));text-align:center}
 .ttools button:disabled{opacity:.35}
 .vers{display:inline-flex;align-items:center;gap:2px}
 .pic{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;display:block;background:var(--panel)}
+.scene{container-type:inline-size}.sgrid{display:grid;gap:12px}.scol{display:grid;gap:8px;align-content:start}
+@container (min-width:560px){.sgrid{grid-template-columns:minmax(220px,42%) 1fr;gap:18px;align-items:start}.scol{position:sticky;top:12px}.sgrid>.narr>p:first-child{margin-top:0}}
 .picwait{aspect-ratio:16/9;border-radius:16px;border:1.5px dashed var(--w);display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted)}
+.pictools{display:flex;gap:16px;flex-wrap:wrap}.picdesc{margin:0;line-height:1.5}
 .drawb{justify-self:start;border:0;background:none;color:var(--muted);font-weight:700;font-size:14px;min-height:32px;padding:4px 0}
 .entry textarea{min-height:48px;max-height:140px;resize:none;border-radius:14px}
 .send{width:48px;height:48px;flex:none;border-radius:14px;border:0;background:var(--w);color:#fff;display:grid;place-items:center}
@@ -592,10 +595,16 @@ function changesHTML(ch){
   return shows+(b.length?`<div class="changes">${b.join('')}</div>`:'');
 }
 const dirHTML=(d,k)=>d?`<div class="you dir" style="white-space:pre-wrap"><b>Direction${k?' (standing)':''}:</b> ${esc(d)}</div>`:'';
-const picHTML=t=>pics[t.n]?`<img class="pic" src="/api/games/${encodeURIComponent(game.id)}/pictures/${encodeURIComponent(pics[t.n])}${KEY?'?key='+encodeURIComponent(KEY):''}" alt="Scene picture for turn ${t.n}" loading="lazy">`:painting.includes(t.n)?`<div class="picwait" role="status"><span class="spin"></span><span>Painting the scene…</span></div>`:'';
-const drawHTML=t=>info.images?.enabled&&!pics[t.n]&&!painting.includes(t.n)?`<button class="drawb" data-draw="${t.n}">Draw this scene</button>`:'';
+const picSrc=t=>`/api/games/${encodeURIComponent(game.id)}/pictures/${encodeURIComponent(pics[t.n])}?v=${t.picAt||0}${KEY?'&key='+encodeURIComponent(KEY):''}`;
+const picHTML=t=>pics[t.n]&&!painting.includes(t.n)?`<img class="pic" src="${picSrc(t)}" alt="${esc(t.picDesc?t.picDesc.split('\n')[0]:'Scene picture for turn '+t.n)}" loading="lazy">${picTools(t)}`:painting.includes(t.n)?`<div class="picwait" role="status"><span class="spin"></span><span>Painting the scene…</span></div>`:'';
+// Under a picture: write your own description and redraw, or have the AI say what the picture shows.
+const picTools=t=>`<div class="pictools"><button class="drawb" data-picedit="${t.n}">Describe the picture</button><button class="drawb" data-picdesc="${t.n}" ${describing===t.n?'disabled':''}>${describing===t.n?'Looking…':'What\'s in this picture?'}</button></div>${t.picDesc?`<p class="small picdesc">${esc(t.picDesc).replace(/\n/g,'<br>')}</p>`:''}${t.picUsed?`<details class="small muted"><summary>Drawn from</summary>${t.picOwn?'Your description: ':''}${esc(t.picUsed)}</details>`:''}`;
+const drawHTML=t=>info.images?.enabled&&!pics[t.n]&&!painting.includes(t.n)?`<div class="pictools"><button class="drawb" data-draw="${t.n}">Draw this scene</button><button class="drawb" data-picedit="${t.n}">Describe the picture</button></div>`:'';
+let describing=null;
 let viewN=null,showAll=false,verView={},secretOpen={},abortCtl=null,regenerating=false;
 const PRESENT=30;
+// The scene picture sits to the left of the story text when there's room, and above it on a narrow screen.
+const sceneHTML=(pic,text)=>pic?`<div class="scene"><div class="sgrid"><div class="scol">${pic}</div><div class="narr">${text}</div></div></div>`:`<div class="narr">${text}</div>`;
 function turnHTML(t){
   const latest=t===turns.at(-1),vs=t.versions||[],k=verView[t.n],v=k!=null&&vs[k]?vs[k]:null,src=v||t;
   const tools=[];
@@ -603,7 +612,7 @@ function turnHTML(t){
   if(prefs.storyteller&&!v){tools.push(`<button data-edit-turn="${t.n}">Edit text</button>`);tools.push(`<button data-secret="${t.n}" aria-expanded="${!!secretOpen[t.n]}">Secret info</button>`)}
   return `<div class="thead"><b>Turn ${t.n}</b>${t.edits?.length?'<span class="small muted">edited</span>':''}<span class="ttools">${tools.join('')}</span></div>
   ${v?`<div class="small muted">An earlier version of this turn. <button class="btn sm" data-use="${k}">Use this version</button></div>`:''}
-  ${t.resumed&&!v?'<div class="small muted" style="margin-bottom:6px">Where your story stopped, word for word. Play goes on from here.</div>':''}${dirHTML(src.direct,src.keep)}${src.action?`<div class="you">${esc(src.action)}</div>`:''}${checkHTML(src.ev)}${v?'':picHTML(t)}<div class="narr">${paras(src.text)}</div>${changesHTML(src.ch)}
+  ${t.resumed&&!v?'<div class="small muted" style="margin-bottom:6px">Where your story stopped, word for word. Play goes on from here.</div>':''}${dirHTML(src.direct,src.keep)}${src.action?`<div class="you">${esc(src.action)}</div>`:''}${checkHTML(src.ev)}${sceneHTML(v?'':picHTML(t),paras(src.text))}${changesHTML(src.ch)}
   ${prefs.storyteller&&secretOpen[t.n]&&!v?`<div class="secret">${esc(t.secret||'No secret info was kept for this turn.')}</div>`:''}${v?'':drawHTML(t)}`;
 }
 function renderFeed(){
@@ -714,7 +723,10 @@ $('#retry').onclick=()=>{
 };
 $('#feed').addEventListener('click',async e=>{
   const dr=e.target.closest('[data-draw]'),vb=e.target.closest('[data-ver]'),us=e.target.closest('[data-use]'),et=e.target.closest('[data-edit-turn]'),sc=e.target.closest('[data-secret]');
+  const pe=e.target.closest('[data-picedit]'),pd=e.target.closest('[data-picdesc]');
+  if(pe)return picBox(+pe.dataset.picedit);
   if(busy)return;
+  if(pd){if(describing!=null)return;const n=+pd.dataset.picdesc;describing=n;renderFeed();try{take(await api(`/api/games/${encodeURIComponent(game.id)}/describe`,{method:'POST',body:{n}}))}catch(err){errBox(err.message)}describing=null;renderFeed();return}
   if(dr){dr.disabled=true;try{take(await api(`/api/games/${encodeURIComponent(game.id)}/picture`,{method:'POST',body:{n:+dr.dataset.draw}}));renderFeed()}catch(err){errBox(err.message)}return}
   if(vb){const t=turns.at(-1),vs=t.versions||[],cur=verView[t.n]??vs.length,nx=cur+(+vb.dataset.ver);if(nx<0||nx>vs.length)return;verView[t.n]=nx===vs.length?null:nx;if(verView[t.n]==null)delete verView[t.n];renderFeed();return}
   if(us){try{take(await api(`/api/games/${encodeURIComponent(game.id)}/version`,{method:'POST',body:{k:+us.dataset.use}}));verView={};renderFeed();renderPanel()}catch(err){errBox(err.message)}return}
@@ -835,6 +847,20 @@ function statsBox(){
     $('#stSave').disabled=true;
     try{take(await api(`/api/games/${encodeURIComponent(game.id)}/memory`,{method:'POST',body:{op:'stats',rolls:$('#stRolls').checked,health:$('#stHealth').checked,hp:$('#stHealth').checked?$('#stHp').value:null,skills,tracked}}));closeModal();renderFeed();renderPanel()}
     catch(err){$('#stS').textContent=err.message;$('#stSave').disabled=false}};
+}
+// Describe the picture: say what to draw for this turn, in your own words, and how your character looks.
+function picBox(n){
+  const t=turns.find(x=>x.n===n);if(!t)return;
+  modal(`<h2>Describe the picture</h2><p class="small muted" style="margin:0">Write what the picture for turn ${n} should show: who is there and what they look like, the place, the light, what is happening. Leave out names, because the picture app doesn't know who anyone is.</p>
+  <div><label for="pbText">What to draw</label><textarea id="pbText" rows="5" maxlength="800">${esc(t.picOwn||t.pic||'')}</textarea></div>
+  <div><label for="pbLook">How ${esc(game.char.name)} looks <span class="small muted">(kept for this story's pictures)</span></label><input type="text" id="pbLook" maxlength="300" placeholder="For example: tall woman in her thirties, short gray hair, long green coat" value="${esc(game.st.look||'')}"></div>
+  ${t.pic?'<p class="small muted" style="margin:0">The text starts as the story\'s own description of this moment. Change anything that\'s wrong.</p>':''}
+  <span class="small muted" id="pbS" role="status"></span>
+  <div class="row" style="justify-content:flex-end;flex-wrap:wrap">${t.picOwn?'<button class="btn" id="pbAuto">Use the story\'s description</button>':''}<button class="btn" data-close>Cancel</button><button class="btn pri" id="pbGo">${pics[n]?'Redraw':'Draw it'}</button></div>`);
+  const go=async prompt=>{const own=prompt.trim()===String(t.pic||'').trim()?'':prompt;$('#pbGo').disabled=true;try{take(await api(`/api/games/${encodeURIComponent(game.id)}/picture`,{method:'POST',body:{n,prompt:own,look:$('#pbLook').value}}));closeModal();renderFeed()}catch(err){$('#pbS').textContent=err.message;$('#pbGo').disabled=false}};
+  $('#pbGo').onclick=()=>{const v=$('#pbText').value.trim();if(!v){$('#pbS').textContent='Write what the picture should show first.';return}go(v)};
+  if($('#pbAuto'))$('#pbAuto').onclick=()=>go('');
+  if(!info.images?.enabled){$('#pbGo').disabled=true;$('#pbS').textContent='Pictures are off. Set up ComfyUI and press Test pictures in the menu first.'}
 }
 function narratorBox(){
   const n=game.st.narrator||{style:game.world.narrator||'world',person:game.world.narration||'second',custom:''};

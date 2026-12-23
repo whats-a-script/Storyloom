@@ -190,10 +190,13 @@ You can act, steer the story, or both in the same turn.
 
 ## Scene pictures (optional)
 
-Storyloom can draw a picture of the scene and show it above the passage. It uses a free image app on your own PC, not the internet: **ComfyUI** (the desktop app or the portable one), or **Automatic1111 / Forge** if you already use one of those.
+Storyloom can draw a picture of the scene and show it beside the passage, on the left (above it on a narrow screen). It uses a free image app on your own PC, not the internet: **ComfyUI** (the desktop app or the portable one), or **Automatic1111 / Forge** if you already use one of those.
 
 - **Setting up:** run `setup.bat` and say yes at the pictures step. It can install ComfyUI Desktop with winget, tells you which image model suits your graphics card (SDXL on 8 GB or more, a Stable Diffusion 1.5 model on smaller cards), and finds the app once it's running.
 - **When pictures are made:** in the app menu, under Scene pictures, pick **Off**, **Big moments** (the opening, key events and the ending) or **Every turn**. Any turn without a picture has a **Draw this scene** button.
+- **Describe the picture:** under every picture, and next to Draw this scene, **Describe the picture** lets you write what the picture should show in your own words and redraw it. It starts with the story's own description of the moment, so you can just fix what's wrong. You can also say how your character looks; Storyloom keeps that for the rest of the story's pictures. **Use the story's description** goes back to the automatic one.
+- **What's in this picture?** gives a short written description of a picture that's already drawn, and says what doesn't match the scene. It needs an Ollama model that can look at pictures. Storyloom uses one you already have (gemma3, llava, qwen2.5vl and the like), or the one named in `ai.visionModel` in config.json. If you have none, it tells you; `ollama pull gemma3:4b` adds a small one (about 3 GB). **Drawn from** under a picture shows exactly what was sent to the image app.
+- **Pictures that match the story:** the storyteller now writes each picture's description using how the hero and the other people in the scene look, from your character's description (or the look you set in Describe the picture) and the story's notes on each person.
 - **Where they go:** each picture is saved in the story's `Pictures` folder in your vault and shown in that day's session log in Obsidian.
 - **Art style:** a world file can set the look with `art:`, for example `art: "moody watercolor"`. The starter worlds each have one.
 - **Sharing the graphics card:** Ollama and the image app use the same card. On cards under 16 GB, setup turns on `unloadOllama`, which frees Ollama's memory before each picture; the next turn then takes a few seconds longer to start. If turns feel slow, use Big moments or a smaller storyteller model.
