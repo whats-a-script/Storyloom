@@ -96,7 +96,7 @@ Risky actions get a skill check that works like D&D. The game rolls a **d24**, a
 - **Modifier:** from the skill level: 0 gives -2, 1 gives +0, 2 gives +2, 3 gives +4, 4 gives +6 and 5 gives +8. The character panel shows each one.
 - **Situation:** the rules check can add -3 to +3 for something that clearly helps or hurts right now, like a fitting item, an ally, darkness or being rushed, and says why.
 - **Target number:** set by how hard the action is. On a d24 it's 10 (easy), 13, 17, 20 or 24 (extreme). On a d20 it's 8, 11, 14, 17 or 20.
-- **Result:** meet or beat the target and it works. Missing by 1 or 2 is a success at a cost. A natural 24 (the die's top number) is a critical success and a natural 1 is a critical failure, whatever the total.
+- **Result:** meet or beat the target and it works; anything lower fails. A natural 24 (the die's top number) is a critical success and a natural 1 is a critical failure, whatever the total.
 - **d20 instead:** pick d20 in **Edit stats**, or put `die: 20` at the top of a world file.
 - Each turn shows the roll, the modifier, any situation bonus, the total and the target.
 
