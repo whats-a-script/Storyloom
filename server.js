@@ -211,7 +211,9 @@ function paint(e, t) {
   paintQueue = paintQueue.then(async () => {
     try {
       if (!e.turns.some(x => x.n === t.n && x.at === t.at)) return;
-      await images.make(e.meta.world, t.pic || t.text.slice(0, 300), path.join(store.picDir(e), picFile(t.n, t.at)));
+      const cur = e.turns.find(x => x.n === t.n && x.at === t.at) || t;
+      const r = await images.make(e.meta.world, cur.picOwn || cur.pic || cur.text.slice(0, 400), path.join(store.picDir(e), picFile(t.n, t.at)), { own: !!cur.picOwn });
+      store.setTurnPic(e, t.n, { picUsed: r?.prompt || null, picAt: Date.now(), picDesc: null });
       store.writeNotes(e);
     } catch (err) { e.picError = err.message; }
     finally { e.painting.delete(t.n); push({ type: 'picture', gameId: e.id, n: t.n, state: 'done' }); }
@@ -414,8 +416,24 @@ const server = http.createServer(async (req, res) => {
       }
       if (p[2] === 'picture' && M === 'POST') {
         if (!images.enabled) return fail(res, 400, 'Pictures need an image generator such as ComfyUI. Run setup.bat again and say yes to pictures, or see the README.');
-        const n = +(await body(req)).n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
+        const b = await body(req), n = +b.n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
+        // The player's own description of what to draw ('' goes back to the story's own), and their character's look.
+        if (typeof b.prompt === 'string') store.setTurnPic(e, n, { picOwn: b.prompt.replace(/\s+/g, ' ').trim().slice(0, 800) || null });
+        if (typeof b.look === 'string') { e.meta.st.look = b.look.replace(/\s+/g, ' ').trim().slice(0, 300); store.commitMem(e); }
         paint(e, t); return send(res, 200, pub(e));
+      }
+      if (p[2] === 'describe' && M === 'POST') {
+        const n = +(await body(req)).n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
+        const abs = path.join(store.picDir(e), picFile(t.n, t.at)); if (!fs.existsSync(abs)) return fail(res, 400, 'This turn has no picture yet.');
+        const scene = t.picOwn || t.pic || '';
+        try {
+          const d = await ai.describeImage(fs.readFileSync(abs), `Describe this picture in 2 to 4 plain sentences: who is in it and what they look like, the place, the light, and what is happening. Say only what you can see.${scene ? `\nThen, on a new line that starts "Differs from the scene:", say briefly what in the picture doesn't match this scene description, or "nothing obvious": ${scene}` : ''}`);
+          store.setTurnPic(e, n, { picDesc: d.text.slice(0, 1500) || 'The model gave no description.' });
+          return send(res, 200, pub(e));
+        } catch (err) {
+          if (err.noVision || !ai.describeImage) return fail(res, 400, `${err.noVision ? err.message : 'This storyteller can\'t look at pictures.'} Until then, "Drawn from" under the picture shows what was sent to the image app.`);
+          throw err;
+        }
       }
       if (p[2] === 'export' && M === 'GET') {
         const md = exportStory(e, { secret: url.searchParams.get('secret') === '1', from: url.searchParams.get('from'), to: url.searchParams.get('to') });
