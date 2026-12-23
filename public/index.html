@@ -116,9 +116,10 @@ footer{padding:30px 16px calc(30px + var(--safe-b));text-align:center}
 .check .die{width:44px;height:44px;flex:none}
 .check .die svg{width:44px;height:44px}
 .pill{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;color:#fff;background:var(--muted);margin-left:4px;vertical-align:1px}
-.o-success .pill,.o-trivial .pill{background:var(--ok)}
+.o-success .pill,.o-trivial .pill,.o-critical .pill{background:var(--ok)}
+.o-critical .die svg polygon{stroke:var(--ok)}.o-fumble .die svg polygon{stroke:var(--bad)}
 .o-partial .pill{background:var(--mid)}
-.o-failure .pill,.o-impossible .pill{background:var(--bad)}
+.o-failure .pill,.o-impossible .pill,.o-fumble .pill{background:var(--bad)}
 .narr{font-family:var(--story);font-size:17.5px;line-height:1.65}
 .narr p{margin:0 0 .8em}
 .narr p:last-child{margin-bottom:0}
@@ -322,7 +323,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const LABELS=['Incapable','Weak','Average','Skilled','Expert','Exceptional'];
-const OUT={success:'Success',partial:'Partial success',failure:'Failure',trivial:'No roll needed',impossible:'Not possible'};
+const OUT={critical:'Critical success',fumble:'Critical failure',success:'Success',partial:'Partial success',failure:'Failure',trivial:'No roll needed',impossible:'Not possible'};
 const TYPES=['character','place','item','faction'];
 const FOLDERS={character:'Characters',place:'Places',item:'Items',faction:'Factions'};
 const prefs=Object.assign({secret:false},JSON.parse(localStorage.getItem('sl:prefs')||'{}'));
@@ -576,11 +577,15 @@ function enterPlay(){
 const wide=()=>matchMedia('(min-width:1000px)').matches;
 const paras=t=>String(t||'').split(/\n+/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join('');
 const PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,25],[72,25],[28,50],[72,50],[28,75],[72,75]]};
-const die=n=>`<svg viewBox="0 0 100 100" role="img" aria-label="Rolled ${n}"><rect x="4" y="4" width="92" height="92" rx="20" fill="var(--panel)" stroke="var(--w)" stroke-width="5"/>${PIPS[n].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="var(--ink)"/>`).join('')}</svg>`;
+const dieOld=n=>`<svg viewBox="0 0 100 100" role="img" aria-label="Rolled ${n}"><rect x="4" y="4" width="92" height="92" rx="20" fill="var(--panel)" stroke="var(--w)" stroke-width="5"/>${PIPS[n].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="var(--ink)"/>`).join('')}</svg>`;
+// A d24 or d20 drawn as a gem with the number on it; old six-sided rolls keep their pips.
+const die=(n,sides=6)=>sides===6&&PIPS[n]?dieOld(n):`<svg viewBox="0 0 100 100" role="img" aria-label="Rolled ${n} on a d${sides}"><polygon points="50,4 92,28 92,72 50,96 8,72 8,28" fill="var(--panel)" stroke="var(--w)" stroke-width="5" stroke-linejoin="round"/><text x="50" y="${n>9?62:63}" text-anchor="middle" font-size="${n>9?34:38}" font-weight="800" fill="var(--ink)">${n}</text></svg>`;
+const sgn=n=>(n>=0?'+':'')+n;
 function checkHTML(ev){
   if(!ev||ev.verdict==='free')return'';
   if(ev.verdict==='trivial'||ev.verdict==='impossible')return`<div class="check o-${ev.verdict}"><div><span class="pill" style="margin:0">${OUT[ev.verdict]}</span> <span class="muted">${esc(ev.reason)}</span></div></div>`;
-  return`<div class="check o-${ev.outcome}"><div class="die">${die(ev.roll)}</div><div><b>${esc(ev.skill)} ${ev.level}</b> + roll ${ev.roll} vs difficulty ${ev.diff} <span class="pill">${OUT[ev.outcome]}</span><div class="small muted">${esc(ev.reason)}</div></div></div>`;
+  if(!ev.dc)return`<div class="check o-${ev.outcome}"><div class="die">${die(ev.roll)}</div><div><b>${esc(ev.skill)} ${ev.level}</b> + roll ${ev.roll} vs difficulty ${ev.diff} <span class="pill">${OUT[ev.outcome]}</span><div class="small muted">${esc(ev.reason)}</div></div></div>`;
+  return`<div class="check o-${ev.outcome}"><div class="die">${die(ev.roll,ev.die)}</div><div><b>${esc(ev.skill)}</b> d${ev.die}: ${ev.roll} ${sgn(ev.mod)}${ev.bonus?` ${sgn(ev.bonus)}<span class="muted"> (${esc(ev.bonusWhy||'situation')})</span>`:''} = <b>${ev.total}</b> vs ${ev.dc} <span class="pill">${OUT[ev.outcome]}</span><div class="small muted">${ev.roll===ev.die?'Natural '+ev.die+'. ':ev.roll===1?'Natural 1. ':''}${esc(ev.reason)}</div></div></div>`;
 }
 function changesHTML(ch){
   if(!ch)return'';const b=[];
@@ -692,7 +697,7 @@ async function streamTurn(path,body,{action,direct,keep,status}){
         const line=chunk.split('\n').find(l=>l.startsWith('data: '));if(!line)continue;
         const d=JSON.parse(line.slice(6));if(game?.id!==g.id)return;
         if(d.type==='status'){const s=$('#pStat span:last-child');if(s)s.textContent=d.text}
-        else if(d.type==='judge'){$('#pCheck').innerHTML=checkHTML(d.ev);const dd=$('#pCheck .die');if(dd&&!matchMedia('(prefers-reduced-motion:reduce)').matches){for(let k=0;k<7;k++){dd.innerHTML=die(1+((k*5+d.ev.roll)%6));await sleep(70)}dd.innerHTML=die(d.ev.roll)}}
+        else if(d.type==='judge'){$('#pCheck').innerHTML=checkHTML(d.ev);const dd=$('#pCheck .die');if(dd&&!matchMedia('(prefers-reduced-motion:reduce)').matches){for(let k=0;k<7;k++){dd.innerHTML=die(1+((k*7+d.ev.roll)%(d.ev.die||6)),d.ev.die||6);await sleep(70)}dd.innerHTML=die(d.ev.roll)}}
         else if(d.type==='text'){const stick=nearBottom();$('#pNarr').innerHTML=paras(d.text);if(stick)window.scrollTo(0,document.documentElement.scrollHeight)}
         else if(d.type==='done'){take(d);done=true;pendingAction=null;verView={};speak(turns.at(-1)?.text)}
         else if(d.type==='error'){if(d.cancelled)cancelled=true;throw new Error(d.message)}
@@ -754,7 +759,7 @@ function renderPanel(){
   if(panelTab==='char'){
     $('#pBody').innerHTML=`<div><h3 style="font-size:24px">${esc(c.name)}</h3><p class="muted" style="margin:4px 0 0">${esc(c.desc)}</p></div>
     ${V.health?`<div><div class="row" style="justify-content:space-between"><h3 style="margin:0">Health</h3><b>${s.health} / 10</b></div><div class="hp" style="margin-top:8px"><i style="width:${s.health*10}%"></i></div></div>`:''}
-    <div><div class="row" style="justify-content:space-between"><h3 style="margin:0">Skills</h3><button class="btn sm" id="editStats">Edit stats</button></div>${V.rolls&&V.skills.length?'':`<p class="small muted" style="margin:6px 0">Dice rolls are off: the storyteller decides what happens.</p>`}<div class="skills">${V.skills.map(([k,v])=>`<div class="sk"><div><div class="nm">${esc(k)}</div><div class="lv">${v} · ${LABELS[v]}</div></div>${pips(v)}</div>`).join('')}</div></div>
+    <div><div class="row" style="justify-content:space-between"><h3 style="margin:0">Skills</h3><button class="btn sm" id="editStats">Edit stats</button></div>${V.rolls&&V.skills.length?'':`<p class="small muted" style="margin:6px 0">Dice rolls are off: the storyteller decides what happens.</p>`}<div class="skills">${V.skills.map(([k,v])=>`<div class="sk"><div><div class="nm">${esc(k)}</div><div class="lv">${v} · ${LABELS[v]}${V.rolls?` · ${sgn((v-1)*2)}`:''}</div></div>${pips(v)}</div>`).join('')}</div>${V.rolls&&V.skills.length?`<p class="small muted" style="margin:6px 0 0">Checks roll a d${V.die} plus the skill's modifier against a target number.</p>`:''}</div>
     <div><h3>Inventory</h3>${s.inv.length?`<div class="chips">${s.inv.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`:'<p class="muted small" style="margin:0">Empty</p>'}</div>
     <div><h3>Objective</h3>${s.noObj?`<p class="muted" style="margin:0">None: free play. The story follows your lead.</p><button class="btn sm" id="objOnBtn" style="margin-top:8px">Add the world's objective</button>`:`${objOf(s)?`<p style="margin:0">${esc(s.objective)}</p>`:`<p class="muted" style="margin:0">Secret. You will find it as you play.</p><button class="btn sm" id="revealObj" style="margin-top:8px">Reveal objective</button>`}<button class="btn sm ghost" id="objOffBtn" style="margin-top:8px">Play without an objective</button>
       ${s.goals?.done?.length?`<p class="small" style="margin:8px 0 0"><b>Goals reached (${s.goals.done.length}):</b></p><ol class="small" style="margin:4px 0 0;padding-left:20px">${s.goals.done.map(d=>`<li>${esc(d.objective)} <span class="muted">(turn ${d.n})</span></li>`).join('')}</ol>`:''}
@@ -826,26 +831,27 @@ if(TTS.ok){speechSynthesis.onvoiceschanged=()=>{const sel=$('#vVoice');if(sel&&!
 document.addEventListener('pointerdown',()=>{if(TTS.ok&&prefs.read&&!TTS.unlocked){TTS.unlocked=true;const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}},true);
 function fillVoices(sel){const v=ttsVoices(),cur=pickVoice();sel.innerHTML=v.map(x=>`<option value="${esc(x.voiceURI)}" ${cur&&x.voiceURI===cur.voiceURI?'selected':''}>${esc(x.name)} (${esc(x.lang)})</option>`).join('')||'<option value="">Default voice</option>'}
 // This story's stats as the game uses them: skills in play (with trigger changes), and what's on or off.
-function statsV(g){const s=g.st.stats||{},base=s.skills||g.char.skills,off=s.off||[];return{rolls:s.rolls!==false,health:s.health!==false,base,off,trackedOff:s.trackedOff||[],skills:Object.entries(base).filter(([k])=>!off.includes(k)).map(([k,v])=>[k,Math.max(0,Math.min(5,v+(g.st.skillMod?.[k]||0)))])}}
+function statsV(g){const s=g.st.stats||{},base=s.skills||g.char.skills,off=s.off||[];return{die:[20,24].includes(+s.die)?+s.die:[20,24].includes(+g.world.die)?+g.world.die:24,rolls:s.rolls!==false,health:s.health!==false,base,off,trackedOff:s.trackedOff||[],skills:Object.entries(base).filter(([k])=>!off.includes(k)).map(([k,v])=>[k,Math.max(0,Math.min(5,v+(g.st.skillMod?.[k]||0)))])}}
 function statsBox(){
   const V=statsV(game),tr=game.world.tracked||[],s=game.st;
   const row=(k,v,on,i)=>`<div class="row" data-sk="${i}" style="gap:8px;align-items:center"><input type="checkbox" class="skOn" ${on?'checked':''} aria-label="Use this skill"><input type="text" class="skName" maxlength="24" value="${esc(k)}" data-from="${esc(k)}" aria-label="Skill name" style="flex:1;min-width:0"><select class="skVal" aria-label="Skill level">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${n===v?'selected':''}>${n} · ${LABELS[n]}</option>`).join('')}</select><button class="btn sm ghost skDel" aria-label="Remove this skill">×</button></div>`;
   modal(`<h2>Stats</h2><p class="small muted" style="margin:0">Changes apply from the next turn and are saved with this story.</p>
   <label class="switch"><input type="checkbox" id="stRolls" ${V.rolls?'checked':''}> Dice rolls and skill checks</label>
+  <div id="stDieRow" class="row" style="gap:8px;align-items:center" ${V.rolls?'':'hidden'}><label for="stDie" style="margin:0">Die</label><select id="stDie"><option value="24" ${V.die===24?'selected':''}>d24</option><option value="20" ${V.die===20?'selected':''}>d20</option></select><span class="small muted">plus the skill's modifier, against a target number</span></div>
   <label class="switch"><input type="checkbox" id="stHealth" ${V.health?'checked':''}> Health</label>
   <div id="stHpRow" class="row" style="gap:8px;align-items:center" ${V.health?'':'hidden'}><label for="stHp" style="margin:0">Health now</label><input type="number" id="stHp" min="0" max="10" value="${s.health}" style="width:80px"><span class="small muted">out of 10</span></div>
   <div><b>Skills</b><p class="small muted" style="margin:2px 0 6px">Untick a skill to leave it out of play. Levels go from 0 to 5.</p><div id="stSkills" style="display:grid;gap:6px">${Object.entries(V.base).map(([k,v],i)=>row(k,v,!V.off.includes(k),i)).join('')}</div><button class="btn sm" id="stAdd" style="margin-top:6px">Add a skill</button></div>
   ${tr.length?`<div><b>Tracked values</b><div style="display:grid;gap:6px;margin-top:6px">${tr.map(t=>`<div class="row" data-tr="${esc(t.name)}" style="gap:8px;align-items:center"><input type="checkbox" class="trOn" ${V.trackedOff.includes(t.name)?'':'checked'} aria-label="Use ${esc(t.name)}"><span style="flex:1">${esc(t.name)}</span><input type="${t.type==='number'?'number':'text'}" class="trVal" value="${esc(String(s.tracked?.[t.name]??t.start))}" aria-label="${esc(t.name)} value" style="width:140px"></div>`).join('')}</div></div>`:''}
   <span class="small muted" id="stS" role="status"></span>
   <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="stSave">Save stats</button></div>`);
-  $('#stHealth').onchange=e=>$('#stHpRow').hidden=!e.target.checked;
+  $('#stHealth').onchange=e=>$('#stHpRow').hidden=!e.target.checked;$('#stRolls').onchange=e=>$('#stDieRow').hidden=!e.target.checked;
   $('#stSkills').onclick=e=>{const d=e.target.closest('.skDel');if(d)d.closest('[data-sk]').remove()};
   $('#stAdd').onclick=()=>{const n=$('#stSkills').children.length;if(n>=8){$('#stS').textContent='A character can have up to 8 skills.';return}$('#stSkills').insertAdjacentHTML('beforeend',row('',2,true,n));$('#stSkills').lastElementChild.querySelector('.skName').focus()};
   $('#stSave').onclick=async()=>{
     const skills=[...$('#stSkills').children].map(r=>({name:r.querySelector('.skName').value.trim(),from:r.querySelector('.skName').dataset.from||'',value:+r.querySelector('.skVal').value,on:r.querySelector('.skOn').checked}));
     const tracked=[...$('#mBox').querySelectorAll('[data-tr]')].map(r=>({name:r.dataset.tr,on:r.querySelector('.trOn').checked,value:r.querySelector('.trVal').value}));
     $('#stSave').disabled=true;
-    try{take(await api(`/api/games/${encodeURIComponent(game.id)}/memory`,{method:'POST',body:{op:'stats',rolls:$('#stRolls').checked,health:$('#stHealth').checked,hp:$('#stHealth').checked?$('#stHp').value:null,skills,tracked}}));closeModal();renderFeed();renderPanel()}
+    try{take(await api(`/api/games/${encodeURIComponent(game.id)}/memory`,{method:'POST',body:{op:'stats',rolls:$('#stRolls').checked,die:$('#stDie').value,health:$('#stHealth').checked,hp:$('#stHealth').checked?$('#stHp').value:null,skills,tracked}}));closeModal();renderFeed();renderPanel()}
     catch(err){$('#stS').textContent=err.message;$('#stSave').disabled=false}};
 }
 // Describe the picture: say what to draw for this turn, in your own words, and how your character looks.

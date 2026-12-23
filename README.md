@@ -1,6 +1,6 @@
 # Storyloom
 
-An AI story adventure game that runs on your own PC. You type any action, the game rolls a die against your character's skills, and the storyteller writes what happens. The game's memory (characters, places, items, factions, a dated event log and the story so far) is a set of linked notes kept live in your Obsidian vault. Edit a note in Obsidian, save it, and the next turn uses your change.
+An AI story adventure game that runs on your own PC. You type any action, the game rolls a d24 plus your character's skill against a target number, and the storyteller writes what happens. The game's memory (characters, places, items, factions, a dated event log and the story so far) is a set of linked notes kept live in your Obsidian vault. Edit a note in Obsidian, save it, and the next turn uses your change.
 
 The storyteller runs on **Ollama**, on your own GPU, so play costs nothing. If the model is bigger than your GPU's memory, Ollama puts the rest in system RAM automatically. Claude can be used instead if you'd rather (see below).
 
@@ -88,6 +88,17 @@ Other settings under `"ai"`:
 - **Undo last turn** takes the latest turn back completely.
 - **Storyteller mode** (in the menu) adds **Edit text** and **Secret info** to every turn. Edit text rewrites what happened (the old text is kept with the turn). Secret info shows the storyteller's hidden plan at that turn.
 - **Notes** (the pencil button) has two tabs. **Your notes** are just for you and are never sent to the AI. **For the storyteller AI** is sent with every turn. Both are also in `Notes.md` in your vault.
+
+## Skill checks: d24 plus modifiers
+
+Risky actions get a skill check that works like D&D. The game rolls a **d24**, adds the skill's modifier and any bonus or penalty for the situation, and compares the total with a target number. The roll happens in code, so the AI can't fudge it.
+
+- **Modifier:** from the skill level: 0 gives -2, 1 gives +0, 2 gives +2, 3 gives +4, 4 gives +6 and 5 gives +8. The character panel shows each one.
+- **Situation:** the rules check can add -3 to +3 for something that clearly helps or hurts right now, like a fitting item, an ally, darkness or being rushed, and says why.
+- **Target number:** set by how hard the action is. On a d24 it's 10 (easy), 13, 17, 20 or 24 (extreme). On a d20 it's 8, 11, 14, 17 or 20.
+- **Result:** meet or beat the target and it works; anything lower fails. A natural 24 (the die's top number) is a critical success and a natural 1 is a critical failure, whatever the total.
+- **d20 instead:** pick d20 in **Edit stats**, or put `die: 20` at the top of a world file.
+- Each turn shows the roll, the modifier, any situation bonus, the total and the target.
 
 ## Stats: change them or turn them off
 
