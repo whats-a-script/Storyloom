@@ -45,6 +45,16 @@ The `-ExecutionPolicy Bypass` part lets this one script run without changing you
 
 Keep the Storyloom window open while you play. Close it or press Ctrl+C to stop.
 
+## Updating Storyloom
+
+You don't need to run setup again for a new version. In the app menu, under **Program**, press **Update Storyloom**, or double-click `update.bat`. Storyloom checks for a newer version when it starts and shows a note on the home screen when one is out, with what changed.
+
+- **What changes:** only the program's own files. `config.json`, your vault (stories, worlds, saves, scans), and anything else that isn't part of the program stay as they are. If you edited a program file yourself, the old copy is saved in `.storyloom-update-backup` first.
+- **Restarting:** Storyloom restarts itself with the new version and the page reloads. If it doesn't come back, close the Storyloom window and start it again.
+- **Signing in:** the GitHub repository is private, so Storyloom has to sign in. With **Git** installed (`winget install Git.Git`, or say yes in setup), a GitHub sign-in window opens the first time and Git remembers it. Without Git, put a read-only GitHub token in `config.json` as `"update": { "token": "..." }`.
+- **The first time:** versions before v20 don't have the button, so install v20 from its zip once. Updates after that come through the button.
+- Settings in `config.json` under `update`: `repo` (whats-a-script/Storyloom), `branch` (main), `method` (git or zip), `token`, and `check` (false stops the check at startup).
+
 ## Picking a model
 
 Ollama loads as much of the model as fits into your GPU's memory (VRAM) and runs the rest from system RAM, which is slower. Roughly:
