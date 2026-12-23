@@ -389,6 +389,7 @@ const server = http.createServer(async (req, res) => {
       if (!p[1] && M === 'POST') {
         const b = await body(req); const w = findWorld(b.world); if (!w) return fail(res, 400, 'That world was not found.');
         const e = store.create(w, sanitizeChar(w, b.char), b.narrator ? normNarrator(b.narrator, w) : null, typeof b.hideObj === 'boolean' ? b.hideObj : null); if (b.stats === true && (e.meta.st.stats?.rolls === false || e.meta.st.stats?.health === false)) { for (const st of [e.meta.st, e.meta.initial]) { delete st.stats.rolls; delete st.stats.health; } store.snapshot(e); }
+ if (b.mode === 'story' || b.mode === 'rpg') { for (const st of [e.meta.st, e.meta.initial]) { st.stats = { ...(st.stats || {}) }; if (b.mode === 'story') st.stats.rolls = false; else delete st.stats.rolls; } store.snapshot(e); }
  if (b.stats === false) { for (const st of [e.meta.st, e.meta.initial]) st.stats = { ...(st.stats || {}), rolls: false, health: false }; store.snapshot(e); }
  if (b.goals === false || b.objMode === 'none') { for (const st of [e.meta.st, e.meta.initial]) { st.goals.on = false; if (b.objMode === 'none') { st.noObj = true; st.objective = ''; } } store.snapshot(e); } return send(res, 200, pub(e));
       }
