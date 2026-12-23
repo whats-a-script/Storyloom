@@ -11,7 +11,8 @@ import { TEMPLATE } from './lib/worldfiles.js';
 import { scanStory } from './lib/scan.js';
 import { ScanJobs } from './lib/scanjob.js';
 import { createImages, picFile, picRe, MODES } from './lib/images.js';
-import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens } from './lib/engine.js';
+import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens, rollsOn } from './lib/engine.js';
+import { findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
 import { Store, unTurn } from './lib/store.js';
 
@@ -127,7 +128,8 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     if (direct && keep) addPlot(g.st, direct, e.turns.length ? e.turns.at(-1).n + 1 : 0);
     const n = e.turns.length ? e.turns.at(-1).n + 1 : 0;
     let ev = null;
-    if (action) {
+    if (action && !rollsOn(g)) { ev = { verdict: 'free', outcome: 'free', reason: '' }; out({ type: 'judge', ev }); }
+    else if (action) {
       out({ type: 'status', text: 'Judging your action…' });
       ev = resolve(g, await ai.json(judgePrompt(g, e.turns, action, cfg.memory, direct), ac.signal, { model: cfg.ai.helperModel || undefined }));
       out({ type: 'judge', ev });
@@ -230,6 +232,36 @@ async function summarize(e) {
 
 // Directions have no word limit. Line breaks are kept; only a runaway paste (over 50,000 characters) is cut.
 const cleanDir = v => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 50000);
+// Stats for one story: dice rolls and health on or off, skills renamed, added, removed, changed
+// or turned off, and tracked values turned off or set. Kept with the story's state.
+function setStats(e, b) {
+  const g = e.meta, s = g.st, next = { ...(s.stats || {}) };
+  if (typeof b.rolls === 'boolean') next.rolls = b.rolls;
+  if (typeof b.health === 'boolean') { next.health = b.health; if (b.health && s.ended === 'defeat' && s.health <= 0) s.health = 1; }
+  if (Number.isFinite(+b.hp) && b.hp !== null && b.hp !== '') s.health = Math.max(0, Math.min(10, Math.round(+b.hp)));
+  if (Array.isArray(b.skills)) {
+    if (b.skills.length > 8) throw new Error('A character can have up to 8 skills.');
+    const skills = {}, off = [], mod = {};
+    for (const x of b.skills) {
+      const name = cleanName(x?.name).slice(0, 24); if (!name) throw new Error('Every skill needs a name.');
+      if (Object.keys(skills).some(k => k.toLowerCase() === name.toLowerCase())) throw new Error(`There are two skills called ${name}.`);
+      skills[name] = Math.max(0, Math.min(5, Math.round(+x.value || 0)));
+      if (x.on === false) off.push(name);
+      const from = typeof x.from === 'string' ? x.from : name; if (s.skillMod?.[from]) mod[name] = s.skillMod[from];
+    }
+    next.skills = skills; next.off = off; s.skillMod = mod;
+  }
+  if (Array.isArray(b.tracked)) {
+    const offT = [];
+    for (const x of b.tracked) {
+      const t = findTracked(g.world, x?.name); if (!t) continue;
+      if (x.on === false) offT.push(t.name);
+      if (x.value !== undefined && x.value !== null) { s.tracked = s.tracked || {}; s.tracked[t.name] = changeTracked(t, s.tracked[t.name], '=', String(x.value)); }
+    }
+    next.trackedOff = offT;
+  }
+  s.stats = next;
+}
 function addPlot(s, text, n) {
   text = cleanDir(text); if (!text) throw new Error('Write the direction first.');
   s.plot = s.plot || [];
@@ -254,6 +286,7 @@ function memoryOp(e, b) {
   else if (b.op === 'notes') { s.notes = { mine: String(b.mine ?? s.notes?.mine ?? '').slice(0, 8000), ai: String(b.ai ?? s.notes?.ai ?? '').slice(0, 8000) }; }
   else if (b.op === 'revealObj') s.hideObj = false;
   else if (b.op === 'hideObj') s.hideObj = true;
+  else if (b.op === 'stats') setStats(e, b);
   else if (b.op === 'objMode') {
     if (b.mode === 'none') { s.noObj = true; s.objective = ''; s.goals = { on: false, done: s.goals?.done || [] }; }
     else { s.noObj = false; if (!s.objective) s.objective = e.meta.world.objective; s.hideObj = b.mode === 'secret'; }
@@ -352,7 +385,9 @@ const server = http.createServer(async (req, res) => {
     if (p[0] === 'games') {
       if (!p[1] && M === 'POST') {
         const b = await body(req); const w = findWorld(b.world); if (!w) return fail(res, 400, 'That world was not found.');
-        const e = store.create(w, sanitizeChar(w, b.char), b.narrator ? normNarrator(b.narrator, w) : null, typeof b.hideObj === 'boolean' ? b.hideObj : null); if (b.goals === false || b.objMode === 'none') { for (const st of [e.meta.st, e.meta.initial]) { st.goals.on = false; if (b.objMode === 'none') { st.noObj = true; st.objective = ''; } } store.snapshot(e); } return send(res, 200, pub(e));
+        const e = store.create(w, sanitizeChar(w, b.char), b.narrator ? normNarrator(b.narrator, w) : null, typeof b.hideObj === 'boolean' ? b.hideObj : null); if (b.stats === true && (e.meta.st.stats?.rolls === false || e.meta.st.stats?.health === false)) { for (const st of [e.meta.st, e.meta.initial]) { delete st.stats.rolls; delete st.stats.health; } store.snapshot(e); }
+ if (b.stats === false) { for (const st of [e.meta.st, e.meta.initial]) st.stats = { ...(st.stats || {}), rolls: false, health: false }; store.snapshot(e); }
+ if (b.goals === false || b.objMode === 'none') { for (const st of [e.meta.st, e.meta.initial]) { st.goals.on = false; if (b.objMode === 'none') { st.noObj = true; st.objective = ''; } } store.snapshot(e); } return send(res, 200, pub(e));
       }
       const e = p[1] && store.get(p[1]); if (!e) return fail(res, 404, 'That story was not found.');
       if (!p[2] && M === 'GET') return send(res, 200, pub(e));
