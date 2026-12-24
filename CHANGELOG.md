@@ -3,10 +3,10 @@
 Update Storyloom shows the entries newer than the version you had.
 
 ## v21
-- **Storyloom on a Mac:** setup.command, start.command and update.command do what the .bat files do on Windows. Setup picks a storyteller model that fits the Mac's chip and memory, and the Mac keeps its own settings when it shares a folder with a PC. The README has the steps. Nothing changes on Windows.
+- **Storyloom for Mac:** its own version, on the repository's mac branch, with setup.command, start.command and update.command. Setup picks a storyteller model that fits the Mac's chip and memory. Update Storyloom gets new versions from the mac branch. The Windows version stays on the main branch.
 
 ## v20
-- **Update Storyloom:** in the menu, under Program, or with update.bat. It downloads the newest version from GitHub and keeps your settings, worlds and saves. Storyloom checks for a newer version when it starts.
+- **Update Storyloom:** in the menu, under Program, or with update.command. It downloads the newest version from GitHub and keeps your settings, worlds and saves. Storyloom checks for a newer version when it starts.
 
 ## v19
 - **Story mode and RPG mode:** pick how to play when you start a story. Story mode has no dice; RPG mode rolls risky actions. Switch in Edit stats.

@@ -1,34 +1,18 @@
 # Storyloom
 
-An AI story adventure game that runs on your own PC or Mac. You type any action, the game rolls a d24 plus your character's skill against a target number, and the storyteller writes what happens. The game's memory (characters, places, items, factions, a dated event log and the story so far) is a set of linked notes kept live in your Obsidian vault. Edit a note in Obsidian, save it, and the next turn uses your change.
+An AI story adventure game that runs on your own Mac. You type any action, the game rolls a d24 plus your character's skill against a target number, and the storyteller writes what happens. The game's memory (characters, places, items, factions, a dated event log and the story so far) is a set of linked notes kept live in your Obsidian vault. Edit a note in Obsidian, save it, and the next turn uses your change.
 
-The storyteller runs on **Ollama**, on your own GPU, so play costs nothing. If the model is bigger than your GPU's memory, Ollama puts the rest in system RAM automatically. Claude can be used instead if you'd rather (see below).
+The storyteller runs on **Ollama**, on your Mac's own chip and memory, so play costs nothing. Claude can be used instead if you'd rather (see below).
 
 ## What you need
 
-- Windows 10 or 11, or a Mac with macOS 14 (Sonoma) or newer (see [On a Mac](#on-a-mac))
-- **Node.js 22 or newer**: get the LTS version from https://nodejs.org
-- **Ollama**: get it from https://ollama.com
-- **Obsidian**, with a vault you want the notes in
+- A Mac with macOS 14 (Sonoma) or newer. An Apple chip is much faster than Intel.
+- **Node.js 22 or newer** and **Ollama**. Setup sends you to their download pages if they're missing.
+- **Obsidian**, with a vault you want the notes in. It's optional: Storyloom can make a plain notes folder instead.
 
-## Easy setup on Windows
+This is the Mac version, from the `mac` branch. The Windows version is on the `main` branch.
 
-1. Right-click the zip, choose **Extract All**, and keep the folder somewhere permanent, for example `C:\Storyloom`. The folder you get has `setup.bat` and `server.js` right inside it.
-2. Double-click **`setup.bat`**.
-
-It walks you through everything and asks before installing anything: it checks for Node.js and Ollama and offers to install them with winget, suggests a model for your graphics card and downloads it, lets you pick your Obsidian vault, offers to set up scene pictures (optional, it asks first), saves `config.json`, offers a desktop shortcut, and starts Storyloom. Run it again any time to change the model or vault; steps that are done get skipped.
-
-If you'd rather run it from PowerShell, open PowerShell in this folder and run:
-```
-powershell -ExecutionPolicy Bypass -File .\setup.ps1
-```
-The `-ExecutionPolicy Bypass` part lets this one script run without changing your PC's settings. Windows blocks scripts from downloaded zips by default, and `setup.bat` does the same thing for you.
-
-## On a Mac
-
-Storyloom is the same game on a Mac, with `setup.command`, `start.command` and `update.command` in place of the `.bat` files.
-
-**Install it:**
+## Setting it up
 
 1. Double-click the zip to unpack it, and move the folder somewhere permanent, for example your home folder.
 2. Open **Terminal** (press Command and Space, type Terminal, press Return).
@@ -60,70 +44,34 @@ Setup sends you to the download page for **Node.js** and **Ollama** if they're m
 
 **If macOS won't open a file you double-click:** it does that with files from the internet. The `bash` and drag way above always works. Or open **System Settings**, **Privacy & Security**, scroll down, and press **Open Anyway** next to the file's name. The desktop icon is made on your Mac, so it opens normally.
 
-## Manual setup on Windows
-
-1. **Install Node.js** (the LTS installer, default options).
-2. **Install Ollama**, then open PowerShell and download a model:
-   ```
-   ollama pull llama3.1:8b
-   ```
-   See "Picking a model" below for bigger models if your GPU has more memory.
-3. **Unzip this folder** somewhere you'll keep it, for example `C:\Storyloom`.
-4. **Double-click `start.bat` once.** It creates `config.json` and starts the game, using a `vault` folder inside the Storyloom folder because it doesn't know your vault yet. Close the window.
-5. **Open `config.json` in Notepad** and set `vaultPath` to your vault folder. Use double backslashes, like this:
-   ```
-   "vaultPath": "C:\\Users\\Charles\\Documents\\Obsidian\\MyVault",
-   ```
-   If you pulled a different model, change `"model"` to match.
-6. **Double-click `start.bat` again** and open http://localhost:3000 in your browser.
-7. **On your phone:** connect to the same Wi-Fi as your PC and open the phone link shown in the Storyloom window (it ends in `?key=...`, which lets your phone in). If Windows asks whether Node.js may use the network, allow it on **private** networks.
-8. **In Obsidian**, open your vault. You'll see a `Storyloom` folder with a folder per story. Open its `Home` note and turn on the graph view to see the world.
-
-Keep the Storyloom window open while you play. Close it or press Ctrl+C to stop.
-
 ## Updating Storyloom
 
-You don't need to run setup again for a new version. In the app menu, under **Program**, press **Update Storyloom**, or double-click `update.bat` (`update.command` on a Mac). Storyloom checks for a newer version when it starts and shows a note on the home screen when one is out, with what changed.
+You don't need to run setup again for a new version. In the app menu, under **Program**, press **Update Storyloom**, or run `update.command` in Terminal, the way you ran setup. Storyloom checks for a newer version when it starts and shows a note on the home screen when one is out, with what changed.
 
 - **What changes:** only the program's own files. `config.json`, your vault (stories, worlds, saves, scans), and anything else that isn't part of the program stay as they are. If you edited a program file yourself, the old copy is saved in `.storyloom-update-backup` first.
 - **Restarting:** Storyloom restarts itself with the new version and the page reloads. If it doesn't come back, close the Storyloom window and start it again.
-- **Signing in:** the GitHub repository is private, so Storyloom has to sign in. With **Git** installed (`winget install Git.Git`, or say yes in setup), a GitHub sign-in window opens the first time and Git remembers it. (A Mac signs in differently: see [On a Mac](#on-a-mac).) Without Git, put a read-only GitHub token in `config.json` as `"update": { "token": "..." }`.
-- **The first time:** versions before v20 don't have the button, so install v20 from its zip once. Updates after that come through the button.
-- Settings in `config.json` under `update`: `repo` (whats-a-script/Storyloom), `branch` (main), `method` (git or zip), `token`, and `check` (false stops the check at startup).
+- **Where updates come from:** the `mac` branch of the GitHub repository. A copy never goes back to an older version.
+- **Signing in:** the repository is private, so Storyloom uses the read-only GitHub token that setup helps you make. It's kept in the Mac's Keychain.
+- Settings in `config.json` under `update`: `repo` (whats-a-script/Storyloom), `branch` (mac), `method` (git or zip), `token`, and `check` (false stops the check at startup).
 
 ## Picking a model
 
-Ollama loads as much of the model as fits into your GPU's memory (VRAM) and runs the rest from system RAM, which is slower. Roughly:
+Setup suggests one from the table above. An Apple chip shares its memory between the model, macOS and everything else that's open, so a model should take well under half of it. To add one yourself, run for example `ollama pull mistral-nemo` in Terminal, then pick it in the app menu. `ollama ps` shows whether a model runs on the graphics (GPU, fast) or the processor (CPU, slow).
 
-| GPU memory | Model to try | Command |
-|---|---|---|
-| 6 to 8 GB | Llama 3.1 8B | `ollama pull llama3.1:8b` |
-| 12 GB | Mistral Nemo 12B | `ollama pull mistral-nemo` |
-| 16 GB | Qwen 2.5 14B | `ollama pull qwen2.5:14b` |
-| 24 GB | Gemma 2 27B or Qwen 2.5 32B | `ollama pull gemma2:27b` |
-
-**No graphics card?** Many laptops (a ThinkPad T14s, for example) only have graphics built into the processor, which Ollama can't use, so the model runs on the processor. There, small models are the way to go, and setup picks them for you:
-
-| Job | Model | Command |
-|---|---|---|
-| Storyteller | Llama 3.2 3B | `ollama pull llama3.2:3b` |
-| Story scanning | Qwen 2.5 1.5B (or 3B for a closer read) | `ollama pull qwen2.5:1.5b` |
-| Quick jobs | Llama 3.2 1B | `ollama pull llama3.2:1b` |
-
-Setup also lowers the context to 6144, sends a little less memory each turn, and sets `numThread` to your processor's core count on those PCs, which keeps turns quicker. Newer versions of Ollama can sometimes use built-in AMD graphics through Vulkan; setup loads the model once and tells you whether Ollama is using the graphics or the processor, and the small models work well either way. You can check where a model runs with `ollama ps`: the PROCESSOR column says GPU or CPU.
+On an Intel Mac, setup also offers two extra small models (`qwen2.5:1.5b` for scanning and `llama3.2:1b` for quick jobs) and uses all of the processor's cores. On Intel and 8 GB Macs it lowers the context to 6144 and sends a little less memory each turn, which keeps turns quicker.
 
 **A model for each job.** The app menu has a Models section: the **Storyteller** writes the story and keeps the records, **Story scanning** reads stories you scan, and **Quick jobs** does the short rules check for each action (a tiny model is fine there). Changes apply from the next turn and are saved in `config.json` as `model`, `scanModel` and `helperModel`.
 
 Any model from https://ollama.com/library works. Bigger models write better stories but take longer per turn.
 
 Other settings under `"ai"`:
-- `numCtx`: how much text the model can read at once (8192 is a good start; raise it for long stories if your GPU has room).
-- `numGpu`: leave it `null` so Ollama decides. Set a number to force how many layers go on the GPU.
-- `numThread`: how many processor cores the model uses (`null` lets Ollama decide; setup sets it on PCs without a graphics card).
+- `numCtx`: how much text the model can read at once (8192 is a good start; raise it for long stories if your Mac has memory to spare).
+- `numGpu`: leave it `null` so Ollama decides. Set a number to force how many layers go on the graphics.
+- `numThread`: how many processor cores the model uses (`null` lets Ollama decide; setup sets it on Intel Macs).
 - `keepAlive`: how long the model stays loaded between turns (`"30m"`), so turns stay fast.
 - `scanNumCtx` (4096) and `scanStepSeconds` (150): the context and the time limit for each step of a story scan (at least 300 when the model runs on the processor).
 - `jsonMaxTokens` and `storyMaxTokens`: caps on how much the model writes per step, so a step can never run on forever.
-- `scanBackend`: set to `"claude"` to scan stories with Claude instead (much faster on a PC without a graphics card; it needs the Claude option below and sends the story to Anthropic).
+- `scanBackend`: set to `"claude"` to scan stories with Claude instead (much faster on an Intel Mac; it needs the Claude option below and sends the story to Anthropic).
 
 ## Playing
 
@@ -187,7 +135,7 @@ Version 16 adds seven stories that start in the middle of things: the opening tu
 
 To add a new story, pick one of these:
 
-- In the app, press **Add story**. Paste a world file, load one from your PC (.md, .txt or .json), or press **Use the template** and fill it in. Then press **Add story** and it opens straight to character setup.
+- In the app, press **Add story**. Paste a world file, load one from your Mac (.md, .txt or .json), or press **Use the template** and fill it in. Then press **Add story** and it opens straight to character setup.
 - Or copy `_Template.md` in Obsidian, rename it, fill it in, and press **Refresh list** in the app.
 
 A world file has a few properties at the top (title, genre, tagline, skills, colors) and these sections: Setting, Opening, Objective, Victory, Defeat, Rules, Style, and Characters (one `### Name` per character, with a description, `- Skills: Stealth 3, Lore 2` and `- Items: rope, lantern`). Only the title, Setting and Characters are required. Any other `## Section` you add, like Magic or Factions, is passed to the storyteller as extra rules.
@@ -198,7 +146,7 @@ If a file has a problem, the app shows which file and what is missing, and the o
 
 You can turn a story you've written or saved (a long playthrough log works too) into a world to play. In **Add story**, load or paste the story (a .md or .txt file, plain prose is fine) and press **Scan story**. Choose how much to read and where play starts:
 
-- **The whole story** (the default) reads every part, in the background. It saves what it found after each part, so you can **Pause** and **Resume**, close Storyloom, or even restart the PC, and it carries on where it stopped. Scanning the same story again also carries on instead of starting over.
+- **The whole story** (the default) reads every part, in the background. It saves what it found after each part, so you can **Pause** and **Resume**, close Storyloom, or even restart the Mac, and it carries on where it stopped. Scanning the same story again also carries on instead of starting over.
 - **Quick scan** reads 6 parts (the opening closely, then samples, always including the end) and shows the result straight away.
 - **Where the story stops** (the default) starts play right where the text ends. The story opens with the last passage of what you loaded, word for word (kept in the world file under "## Where the story stops"), the world's setting is that moment, and a story-so-far summary goes into the story's memory. Your first move picks up from there. **At the beginning** starts at the start of the story.
 
@@ -213,11 +161,11 @@ The finished world has:
 - A short story timeline and, for "where it stops", the story so far.
 - Up to 3 tracked values suggested by the story, like money, a reputation or a quest stage (see "Tracked values, triggers and lore").
 
-How long it takes: a whole-story scan uses bigger parts (8,000 characters each). With a graphics card that holds the model, it reads two parts at a time. As a rough guide, a 1.2-million-character story is about 150 to 175 parts: with an 8B model on a 12 GB card like the RTX 3060, expect roughly 15 to 30 minutes; on a laptop processor with a 1.5B model, a few hours. The screen shows the real time left once a few parts are done.
+How long it takes: a whole-story scan uses bigger parts (8,000 characters each), and a 1.2-million-character story is about 150 to 175 of them. On a Mac with 24 GB or more it reads two parts at a time. How fast that goes depends on your chip; an Intel Mac needs several hours. The screen shows the real time left once a few parts are done. The scan pauses while the Mac sleeps.
 
 Small models sometimes send back an answer that's cut off, wrapped in extra words, or not quite in the right shape. Storyloom repairs those answers, and if one still can't be read it asks a shorter, simpler question about the same part. A part that's too slow gets one more try with a shorter piece. Only then is a part skipped. If the model runs on the processor, each step gets at least 5 minutes, and the scan switches to a small model you have (such as qwen2.5:1.5b) if your scanning model isn't set.
 
-Settings in config.json (in `ai`): `scanPartChars` (8000), `scanWholeCtx` (8192), `scanParallel` (2, used only when the model is fully on the graphics card).
+Settings in config.json (in `ai`): `scanPartChars` (8000), `scanWholeCtx` (8192), `scanParallel` (2, used only when the model runs fully on the Mac's graphics).
 
 ## Playing with or without an objective
 
@@ -235,11 +183,11 @@ Worlds can have three extra sections, written in the world file (the template in
 - **Triggers**: things that happen when conditions are met. A trigger can wait for a turn number, the start of the story, a situation the storyteller judges ("the player enters the mill"), a tracked value ("Gold at least 50"), a chance roll, the character you play, or other triggers having fired (or not). When it fires it can show a message, guide the next passage, add a hidden truth, change the objective, change tracked values (including dice, like "Gold - 1d6"), raise or lower a skill, offer choices, or end the story. Each fires once unless it says "Repeat: yes".
 - **Lore**: entries with keywords. The storyteller reads an entry only when one of its keywords comes up, so a world can hold a lot of background without slowing every turn.
 
-## Two computers, one folder
+## Playing on a Mac and a PC
 
-If the Storyloom folder syncs between computers (OneDrive, for example), each PC keeps its own settings in config.json under `profiles`, by the PC's name: its models, context size, threads, scan settings and pictures. Run setup.bat once on each PC. A PC with a graphics card gets a bigger model that also reads stories, an 8,192-token context and two-at-a-time scans; a PC without one gets small, fast models. Changes in the app's menu are saved for the PC you're on. Your stories and worlds are shared as before.
+Keep a separate Storyloom folder on each computer: this one on the Mac, and the Windows version (the `main` branch) on the PC. Don't sync the program folder between them, because each one updates from its own branch.
 
-A Mac can share the folder too. Run `setup.command` on it once: it saves the Mac's own vault folder, models and pictures, and leaves the PC's settings alone. Play a story on one computer at a time, and let the folder finish syncing before you switch.
+To have the same stories on both, share the **vault** instead (with OneDrive, iCloud Drive or Obsidian Sync) and pick it in setup on each computer. Play a story on one computer at a time, and let the vault finish syncing before you switch.
 
 ## Secret objectives
 
@@ -258,21 +206,21 @@ You can act, steer the story, or both in the same turn.
 
 ## Scene pictures (optional)
 
-Storyloom can draw a picture of the scene and show it beside the passage, on the left (above it on a narrow screen). It uses a free image app on your own PC, not the internet: **ComfyUI** (the desktop app or the portable one), or **Automatic1111 / Forge** if you already use one of those.
+Storyloom can draw a picture of the scene and show it beside the passage, on the left (above it on a narrow screen). It uses a free image app on your own Mac, not the internet: **ComfyUI**, or **Automatic1111 / Forge** if you already use one of those.
 
-- **Setting up:** run `setup.bat` and say yes at the pictures step. It can install ComfyUI Desktop with winget, tells you which image model suits your graphics card (SDXL on 8 GB or more, a Stable Diffusion 1.5 model on smaller cards), and finds the app once it's running.
+- **Setting up:** it needs an Apple chip and at least 16 GB of memory. Run `setup.command` and say yes at the pictures step. It opens ComfyUI's download page, says what to do there, and finds the app once it's running.
 - **When pictures are made:** in the app menu, under Scene pictures, pick **Off**, **Big moments** (the opening, key events and the ending) or **Every turn**. Any turn without a picture has a **Draw this scene** button.
 - **Describe the picture:** under every picture, and next to Draw this scene, **Describe the picture** lets you write what the picture should show in your own words and redraw it. It starts with the story's own description of the moment, so you can just fix what's wrong. You can also say how your character looks; Storyloom keeps that for the rest of the story's pictures. **Use the story's description** goes back to the automatic one.
 - **What's in this picture?** gives a short written description of a picture that's already drawn, and says what doesn't match the scene. It needs an Ollama model that can look at pictures. Storyloom uses one you already have (gemma3, llava, qwen2.5vl and the like), or the one named in `ai.visionModel` in config.json. If you have none, it tells you; `ollama pull gemma3:4b` adds a small one (about 3 GB). **Drawn from** under a picture shows exactly what was sent to the image app.
 - **Pictures that match the story:** the storyteller now writes each picture's description using how the hero and the other people in the scene look, from your character's description (or the look you set in Describe the picture) and the story's notes on each person.
 - **Where they go:** each picture is saved in the story's `Pictures` folder in your vault and shown in that day's session log in Obsidian.
 - **Art style:** a world file can set the look with `art:`, for example `art: "moody watercolor"`. The starter worlds each have one.
-- **Sharing the graphics card:** Ollama and the image app use the same card. On cards under 16 GB, setup turns on `unloadOllama`, which frees Ollama's memory before each picture; the next turn then takes a few seconds longer to start. If turns feel slow, use Big moments or a smaller storyteller model.
-- **Test pictures:** in the app menu, under Scene pictures, press **Test pictures**. Storyloom finds the image app (ComfyUI's desktop app uses port 8000, the portable one 8188), draws one picture and shows it, or tells you exactly what went wrong, in ComfyUI's own words where it gave a reason. If pictures were never set up on this PC and ComfyUI is running, the test sets them up.
-- **The image model:** put a full checkpoint, such as `sd_xl_base_1.0.safetensors`, in ComfyUI's `models\checkpoints` folder, then press Refresh in ComfyUI or restart it. Storyloom picks an SDXL model if there is one and never the refiner, an inpainting model or a VAE. **Z-Image Turbo** works too: if ComfyUI has `z_image_turbo_bf16.safetensors` in `models\diffusion_models`, Storyloom uses it with the text encoder `qwen_3_4b.safetensors` (in `models\text_encoders`) and the VAE `ae.safetensors` (in `models\vae`), with the same settings as ComfyUI's own Z-Image Turbo template. If one of those two files is missing, Test pictures names it; ComfyUI's Templates menu can download it. Other models in `diffusion_models` (Flux, for example) aren't used yet. If both a checkpoint and Z-Image are there, the checkpoint is used. A Stable Diffusion 1.5 model is drawn at 768 by 432 so people don't come out doubled.
-- **If the image app isn't running:** the story carries on without the picture and shows a short note. Start ComfyUI and press Draw this scene. If ComfyUI has moved to another port, Storyloom finds it and remembers it for this PC.
-- **The first picture is the slowest:** ComfyUI loads the model the first time, which can take a minute or two. Storyloom waits up to 5 minutes (`timeoutSec`).
-- Picture settings live under `images` in `config.json` (or this PC's profile): `backend` (comfyui, a1111 or none), `url`, `mode`, `width`, `height`, `steps`, `checkpoint` (a file name to use one model in particular), `timeoutSec` and `unloadOllama`.
+- **Sharing the memory:** Ollama and the image app use the same memory. On Macs under 48 GB, setup turns on `unloadOllama`, which frees Ollama's memory before each picture; the next turn then takes a few seconds longer to start. If turns feel slow, use Big moments or a smaller storyteller model.
+- **Test pictures:** in the app menu, under Scene pictures, press **Test pictures**. Storyloom finds the image app (it tries ports 8000, 8188, 8001 and 8002), draws one picture and shows it, or tells you exactly what went wrong, in ComfyUI's own words where it gave a reason. If pictures were never set up on this Mac and ComfyUI is running, the test sets them up.
+- **The image model:** put a full checkpoint, such as `sd_xl_base_1.0.safetensors`, in ComfyUI's `models/checkpoints` folder, then press Refresh in ComfyUI or restart it. Storyloom picks an SDXL model if there is one and never the refiner, an inpainting model or a VAE. **Z-Image Turbo** works too: if ComfyUI has `z_image_turbo_bf16.safetensors` in `models/diffusion_models`, Storyloom uses it with the text encoder `qwen_3_4b.safetensors` (in `models/text_encoders`) and the VAE `ae.safetensors` (in `models/vae`), with the same settings as ComfyUI's own Z-Image Turbo template. If one of those two files is missing, Test pictures names it; ComfyUI's Templates menu can download it. Other models in `diffusion_models` (Flux, for example) aren't used yet. If both a checkpoint and Z-Image are there, the checkpoint is used. A Stable Diffusion 1.5 model is drawn at 768 by 432 so people don't come out doubled.
+- **If the image app isn't running:** the story carries on without the picture and shows a short note. Start ComfyUI and press Draw this scene. If ComfyUI has moved to another port, Storyloom finds it and remembers it for this Mac.
+- **The first picture is the slowest:** ComfyUI loads the model the first time, which can take a minute or two. Storyloom waits up to 10 minutes (`timeoutSec`).
+- Picture settings live under `images` in `config.json` (in this Mac's profile): `backend` (comfyui, a1111 or none), `url`, `mode`, `width`, `height`, `steps`, `checkpoint` (a file name to use one model in particular), `timeoutSec` and `unloadOllama`.
 
 ## The narrator
 
@@ -280,7 +228,7 @@ Press the speaker button at the top of a story, or open the menu and pick **Narr
 
 - **How much each turn tells:** **In-depth** (about 280 words, the default) goes into what the scene looks and sounds like, what the other characters do and say, and what the action leads to. **Short** (about 130 words), **Long** (about 450) and **Very long** (about 700) are there too. Longer passages take longer to write, and Storyloom keeps fewer earlier turns word for word in the storyteller's view to make room.
 - **Narrator voice:** how the story is written. Pick the world's own style, or classic fantasy, grim and terse, cozy, humorous, noir, epic or horror. You can also tell it the story as "you", with your character's name or as "I", and add a short note like "more dialogue". You choose this when you start a story, and you can change it any time. It's saved with the story.
-- **Read aloud:** reads each new passage out loud with a voice you pick, at the speed you pick. Play, Pause, Skip and Read again sit above the action box. It uses the voices built into your PC or phone, so it works offline. This setting is kept per device.
+- **Read aloud:** reads each new passage out loud with a voice you pick, at the speed you pick. Play, Pause, Skip and Read again sit above the action box. It uses the voices built into your Mac or phone, so it works offline. This setting is kept per device.
 - A world file can set its default voice with `narrator:` (world, fantasy, grim, cozy, humorous, noir, epic or horror) and `narration:` (second, third or first). Add `tense: past` for a story told in the past tense, so new turns match it.
 
 If you want nicer voices later, a local voice engine like Piper could be added. It isn't built in yet.
@@ -305,9 +253,9 @@ Storyloom is built so a crash, a closed window or a power cut can't lose your st
 6. **Nothing is deleted for good.** Deleting a story moves its folder to `Storyloom/.storyloom-trash`. Notes the game stops using move to `.storyloom/removed`. You can restore any backup from the game's menu, and restoring saves a backup of the current story first.
 7. **Undo is safe too.** Undo takes back what the last turn changed, but keeps edits you made in Obsidian or the app after that turn.
 
-The only thing that can be lost is a turn that was still being written when the PC went down; type the action again.
+The only thing that can be lost is a turn that was still being written when the Mac went down; type the action again.
 
-**For copies off your PC:** keep your vault in OneDrive, use Obsidian Sync, or back up the vault folder now and then. The `.storyloom` folders inside each story hold the saves, so include them.
+**For copies off your Mac:** keep your vault in iCloud Drive or OneDrive, use Obsidian Sync, or back up the vault folder now and then. The `.storyloom` folders inside each story hold the saves, so include them.
 
 ## Using Claude instead of Ollama (optional)
 
@@ -332,5 +280,6 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 - `lib/scanjob.js`: whole-story scans in the background, with saved progress
 - `lib/rules.js`: tracked values, triggers and keyword lore
 - `public/index.html`: the play screen
-- `setup.ps1` and `setup.bat`: the guided setup
-- `start.bat`: starts Storyloom
+- `setup.command` and `lib/setup-mac.js`: the guided setup
+- `start.command`: starts Storyloom
+- `update.command`: updates Storyloom
