@@ -1,17 +1,17 @@
 # Storyloom
 
-An AI story adventure game that runs on your own PC. You type any action, the game rolls a d24 plus your character's skill against a target number, and the storyteller writes what happens. The game's memory (characters, places, items, factions, a dated event log and the story so far) is a set of linked notes kept live in your Obsidian vault. Edit a note in Obsidian, save it, and the next turn uses your change.
+An AI story adventure game that runs on your own PC or Mac. You type any action, the game rolls a d24 plus your character's skill against a target number, and the storyteller writes what happens. The game's memory (characters, places, items, factions, a dated event log and the story so far) is a set of linked notes kept live in your Obsidian vault. Edit a note in Obsidian, save it, and the next turn uses your change.
 
 The storyteller runs on **Ollama**, on your own GPU, so play costs nothing. If the model is bigger than your GPU's memory, Ollama puts the rest in system RAM automatically. Claude can be used instead if you'd rather (see below).
 
 ## What you need
 
-- Windows 10 or 11
+- Windows 10 or 11, or a Mac with macOS 14 (Sonoma) or newer (see [On a Mac](#on-a-mac))
 - **Node.js 22 or newer**: get the LTS version from https://nodejs.org
 - **Ollama**: get it from https://ollama.com
 - **Obsidian**, with a vault you want the notes in
 
-## Easy setup
+## Easy setup on Windows
 
 1. Right-click the zip, choose **Extract All**, and keep the folder somewhere permanent, for example `C:\Storyloom`. The folder you get has `setup.bat` and `server.js` right inside it.
 2. Double-click **`setup.bat`**.
@@ -24,7 +24,43 @@ powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 The `-ExecutionPolicy Bypass` part lets this one script run without changing your PC's settings. Windows blocks scripts from downloaded zips by default, and `setup.bat` does the same thing for you.
 
-## Manual setup
+## On a Mac
+
+Storyloom is the same game on a Mac, with `setup.command`, `start.command` and `update.command` in place of the `.bat` files.
+
+**Install it:**
+
+1. Double-click the zip to unpack it, and move the folder somewhere permanent, for example your home folder.
+2. Open **Terminal** (press Command and Space, type Terminal, press Return).
+3. Type `bash` and a space, drag **`setup.command`** from the folder into the Terminal window, and press Return.
+4. Answer its questions. Pressing Return takes the suggested answer each time.
+
+Setup sends you to the download page for **Node.js** and **Ollama** if they're missing and waits while you install them. Then it picks a model that fits your Mac and downloads it, asks which Obsidian vault to use, offers scene pictures, puts a **Storyloom** icon on your desktop, and offers to sign in to GitHub for updates.
+
+**Play:** double-click **Storyloom** on your desktop. It opens Ollama if needed and shows the game in your browser. Keep its window open while you play, and close it to stop. If macOS asks whether Terminal may use a folder, or whether "node" may accept incoming connections (for playing on your phone), choose Allow.
+
+**Update:** press **Update Storyloom** in the app menu, or run `update.command` the way you ran setup. The repository is private, so the Mac signs in with a read-only GitHub token that setup helps you make. It's kept in the Mac's Keychain, not in `config.json`, and it lasts a year; `update.command` helps you replace it. Git isn't needed.
+
+**Which model setup suggests:**
+
+| Mac | Storyteller |
+|---|---|
+| Apple chip, 8 GB | `llama3.2:3b` |
+| Apple chip, 16 or 18 GB | `llama3.1:8b` |
+| Apple chip, 24 GB | `mistral-nemo` |
+| Apple chip, 32 or 36 GB | `qwen2.5:14b` |
+| Apple chip, 48 GB or more | `gemma2:27b` |
+| Intel chip, any size | `llama3.2:3b`, on the processor |
+
+**What's different on a Mac:**
+
+- **Intel Macs** run the storyteller on the processor only, because Ollama can't use their graphics. Turns are slow, and pictures stay off because ComfyUI's Mac app needs an Apple chip.
+- **Scene pictures** need an Apple chip and at least 16 GB of memory. They take longer to draw than on an NVIDIA card, so Storyloom waits up to 10 minutes for one. On Macs under 48 GB it frees the storyteller's memory before each picture.
+- **Closing the lid** pauses everything, long scans included. They carry on when the Mac wakes up.
+
+**If macOS won't open a file you double-click:** it does that with files from the internet. The `bash` and drag way above always works. Or open **System Settings**, **Privacy & Security**, scroll down, and press **Open Anyway** next to the file's name. The desktop icon is made on your Mac, so it opens normally.
+
+## Manual setup on Windows
 
 1. **Install Node.js** (the LTS installer, default options).
 2. **Install Ollama**, then open PowerShell and download a model:
@@ -47,11 +83,11 @@ Keep the Storyloom window open while you play. Close it or press Ctrl+C to stop.
 
 ## Updating Storyloom
 
-You don't need to run setup again for a new version. In the app menu, under **Program**, press **Update Storyloom**, or double-click `update.bat`. Storyloom checks for a newer version when it starts and shows a note on the home screen when one is out, with what changed.
+You don't need to run setup again for a new version. In the app menu, under **Program**, press **Update Storyloom**, or double-click `update.bat` (`update.command` on a Mac). Storyloom checks for a newer version when it starts and shows a note on the home screen when one is out, with what changed.
 
 - **What changes:** only the program's own files. `config.json`, your vault (stories, worlds, saves, scans), and anything else that isn't part of the program stay as they are. If you edited a program file yourself, the old copy is saved in `.storyloom-update-backup` first.
 - **Restarting:** Storyloom restarts itself with the new version and the page reloads. If it doesn't come back, close the Storyloom window and start it again.
-- **Signing in:** the GitHub repository is private, so Storyloom has to sign in. With **Git** installed (`winget install Git.Git`, or say yes in setup), a GitHub sign-in window opens the first time and Git remembers it. Without Git, put a read-only GitHub token in `config.json` as `"update": { "token": "..." }`.
+- **Signing in:** the GitHub repository is private, so Storyloom has to sign in. With **Git** installed (`winget install Git.Git`, or say yes in setup), a GitHub sign-in window opens the first time and Git remembers it. (A Mac signs in differently: see [On a Mac](#on-a-mac).) Without Git, put a read-only GitHub token in `config.json` as `"update": { "token": "..." }`.
 - **The first time:** versions before v20 don't have the button, so install v20 from its zip once. Updates after that come through the button.
 - Settings in `config.json` under `update`: `repo` (whats-a-script/Storyloom), `branch` (main), `method` (git or zip), `token`, and `check` (false stops the check at startup).
 
@@ -199,9 +235,11 @@ Worlds can have three extra sections, written in the world file (the template in
 - **Triggers**: things that happen when conditions are met. A trigger can wait for a turn number, the start of the story, a situation the storyteller judges ("the player enters the mill"), a tracked value ("Gold at least 50"), a chance roll, the character you play, or other triggers having fired (or not). When it fires it can show a message, guide the next passage, add a hidden truth, change the objective, change tracked values (including dice, like "Gold - 1d6"), raise or lower a skill, offer choices, or end the story. Each fires once unless it says "Repeat: yes".
 - **Lore**: entries with keywords. The storyteller reads an entry only when one of its keywords comes up, so a world can hold a lot of background without slowing every turn.
 
-## Two PCs, one folder
+## Two computers, one folder
 
 If the Storyloom folder syncs between computers (OneDrive, for example), each PC keeps its own settings in config.json under `profiles`, by the PC's name: its models, context size, threads, scan settings and pictures. Run setup.bat once on each PC. A PC with a graphics card gets a bigger model that also reads stories, an 8,192-token context and two-at-a-time scans; a PC without one gets small, fast models. Changes in the app's menu are saved for the PC you're on. Your stories and worlds are shared as before.
+
+A Mac can share the folder too. Run `setup.command` on it once: it saves the Mac's own vault folder, models and pictures, and leaves the PC's settings alone. Play a story on one computer at a time, and let the folder finish syncing before you switch.
 
 ## Secret objectives
 

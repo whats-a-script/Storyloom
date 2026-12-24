@@ -1,7 +1,7 @@
 {
   "name": "storyloom-local",
-  "version": "20.0.0",
-  "description": "Storyloom: an AI story adventure game that runs on your PC and keeps its memory as live notes in your Obsidian vault.",
+  "version": "21.0.0",
+  "description": "Storyloom: an AI story adventure game that runs on your PC or Mac and keeps its memory as live notes in your Obsidian vault.",
   "type": "module",
   "main": "server.js",
   "scripts": {

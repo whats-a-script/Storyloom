@@ -1,3 +1,6 @@
 # Windows scripts keep Windows line endings, so PowerShell and cmd read them correctly.
 *.ps1 text eol=crlf
 *.bat text eol=crlf
+# Mac scripts need Unix line endings, even when the folder is updated from Windows.
+*.command text eol=lf
+*.sh text eol=lf

@@ -2,6 +2,9 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v21
+- **Storyloom on a Mac:** setup.command, start.command and update.command do what the .bat files do on Windows. Setup picks a storyteller model that fits the Mac's chip and memory, and the Mac keeps its own settings when it shares a folder with a PC. The README has the steps. Nothing changes on Windows.
+
 ## v20
 - **Update Storyloom:** in the menu, under Program, or with update.bat. It downloads the newest version from GitHub and keeps your settings, worlds and saves. Storyloom checks for a newer version when it starts.
 

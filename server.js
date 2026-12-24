@@ -1,4 +1,4 @@
-// Storyloom local server. Run with: node server.js   (or double-click start.bat)
+// Storyloom local server. Run with: node server.js   (or double-click start.bat, or start.command on a Mac)
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,6 +16,8 @@ import { findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
 import { Store, unTurn } from './lib/store.js';
 import { createUpdater } from './lib/updater.js';
+import { MAC, PLATFORM, W, thisComputer, profileKey, newProfileKey } from './lib/host.js';
+import { findToken } from './lib/mac.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 if (+process.versions.node.split('.')[0] < 22) { console.error(`Storyloom needs Node.js 22 or newer. You have ${process.versions.node}. Get the LTS version from https://nodejs.org`); process.exit(1); }
@@ -30,15 +32,15 @@ const ex = readJSON(path.join(here, 'config.example.json'), {});
 // Settings for this computer. The app folder may sync between computers (OneDrive, for
 // example), so each computer keeps its own models and tuning under "profiles" in
 // config.json, keyed by its name. Anything not set there comes from the shared settings.
-const HOST = String(process.env.COMPUTERNAME || os.hostname() || 'this-pc').toUpperCase();
-const profKey = r => Object.keys(r?.profiles || {}).find(k => k.toUpperCase() === HOST);
+const HOST = thisComputer().name;
+const profKey = r => profileKey(r);
 const prof = (profKey(raw) && raw.profiles[profKey(raw)]) || {};
 const cfg = { ...ex, ...raw, ...(prof.vaultPath ? { vaultPath: prof.vaultPath } : {}), ai: { ...ex.ai, ...raw.ai, ...prof.ai }, memory: { ...ex.memory, ...raw.memory, ...prof.memory }, saves: { ...ex.saves, ...raw.saves }, images: { ...ex.images, ...raw.images, ...prof.images } };
 delete cfg.profiles;
-if (raw.profiles && Object.keys(raw.profiles).length && !profKey(raw)) say(`This PC (${HOST}) has no settings of its own yet, so it uses the shared ones. Run setup.bat once on this PC so it gets models and tuning that fit it.`);
+if (raw.profiles && Object.keys(raw.profiles).length && !profKey(raw)) say(`This ${W.pc} (${HOST}) has no settings of its own yet, so it uses the shared ones. Run ${W.setup} once on this ${W.pc} so it gets models and tuning that fit it.`);
 function saveMine(fn) {
   const now = readJSON(cfgFile, raw); now.profiles = now.profiles || {};
-  const k = profKey(now) || HOST; now.profiles[k] = now.profiles[k] || {}; fn(now.profiles[k]);
+  const k = profKey(now) || newProfileKey(now); now.profiles[k] = now.profiles[k] || {}; if (thisComputer().id) now.profiles[k].id = thisComputer().id; fn(now.profiles[k]);
   atomicWrite(cfgFile, JSON.stringify(now, null, 2));
 }
 if (!cfg.vaultPath || !fs.existsSync(cfg.vaultPath) || /YOUR-NAME/.test(cfg.vaultPath)) {
@@ -314,7 +316,7 @@ const server = http.createServer(async (req, res) => {
       const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' }[path.extname(abs)] || 'application/octet-stream';
       res.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-cache' }); return fs.createReadStream(abs).pipe(res);
     }
-    if (!allowed(req, url)) return fail(res, 401, 'This device needs the access link shown in the Storyloom window on your PC.');
+    if (!allowed(req, url)) return fail(res, 401, 'This device needs the access link shown in the Storyloom window on your ' + W.pc + '.');
     const p = url.pathname.split('/').filter(Boolean).slice(1), M = req.method;
 
     if (p[0] === 'events') {
@@ -323,17 +325,17 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => { clearInterval(ping); clients.delete(res); }); return;
     }
     if (p[0] === 'state' && M === 'GET') {
-      return send(res, 200, { info: { backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: { enabled: images.enabled, backend: images.backend, mode: images.mode, ...(await images.health()) }, version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
+      return send(res, 200, { info: { platform: MAC ? 'mac' : 'pc', backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: { enabled: images.enabled, backend: images.backend, mode: images.mode, ...(await images.health()) }, version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
     }
     if (p[0] === 'update') {
-      if (!isLocal(req)) return fail(res, 403, 'Updates can only be started on the PC that runs Storyloom.');
+      if (!isLocal(req)) return fail(res, 403, `Updates can only be started on the ${W.pc} that runs Storyloom.`);
       if (p[1] === 'check' && M === 'POST') return send(res, 200, { update: await checkUpdate() });
       if (!p[1] && M === 'POST') {
         if (scans.running || [...store.entries.values()].some(e => e.busy || e.painting?.size)) return fail(res, 400, 'Wait for the current turn or scan to finish, then update.');
         say('Updating Storyloom...');
         const r = await updater.apply(); updateInfo = { current: r.to, latest: r.to, available: false, at: Date.now() };
-        // start.bat restarts Storyloom on exit code 75. An older start.bat picks up the new one's restart lines too.
-        const restart = r.changed && (process.env.STORYLOOM_LOOP === '1' || process.platform === 'win32');
+        // start.bat (start.command on a Mac) restarts Storyloom on exit code 75. An older start.bat picks up the new one's restart lines too.
+        const restart = r.changed && (process.env.STORYLOOM_LOOP === '1' || PLATFORM === 'win32');
         send(res, 200, { ...r, restart });
         if (restart) { say('Restarting with the new version...'); setTimeout(() => process.exit(75), 400); }
         return;
@@ -343,7 +345,7 @@ const server = http.createServer(async (req, res) => {
       const b = await body(req);
       if (b.imageMode !== undefined) {
         if (!MODES.includes(b.imageMode)) return fail(res, 400, 'Unknown picture setting.');
-        if (!images.enabled && b.imageMode !== 'off') return fail(res, 400, 'Pictures need an image generator such as ComfyUI. Run setup.bat again and say yes to pictures, or see the README.');
+        if (!images.enabled && b.imageMode !== 'off') return fail(res, 400, `Pictures need an image generator such as ComfyUI. Run ${W.setup} again and say yes to pictures, or see the README.`);
         images.mode = b.imageMode; saveMine(p => { p.images = { ...(p.images || {}), mode: b.imageMode }; });
       }
       if (b.models && typeof b.models === 'object') {
@@ -432,7 +434,7 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, max-age=86400' }); return fs.createReadStream(abs).pipe(res);
       }
       if (p[2] === 'picture' && M === 'POST') {
-        if (!images.enabled) return fail(res, 400, 'Pictures need an image generator such as ComfyUI. Run setup.bat again and say yes to pictures, or see the README.');
+        if (!images.enabled) return fail(res, 400, `Pictures need an image generator such as ComfyUI. Run ${W.setup} again and say yes to pictures, or see the README.`);
         const b = await body(req), n = +b.n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
         // The player's own description of what to draw ('' goes back to the story's own), and their character's look.
         if (typeof b.prompt === 'string') store.setTurnPic(e, n, { picOwn: b.prompt.replace(/\s+/g, ' ').trim().slice(0, 800) || null });
@@ -470,7 +472,7 @@ const server = http.createServer(async (req, res) => {
 
 // Update Storyloom: check for a newer version on GitHub and install it, keeping settings, worlds and saves.
 const upCfg = cfg.update || {};
-const updater = createUpdater(here, { repo: upCfg.repo, branch: upCfg.branch, token: upCfg.token, url: upCfg.url, api: upCfg.api, method: upCfg.method, log: say });
+const updater = createUpdater(here, { repo: upCfg.repo, branch: upCfg.branch, token: upCfg.token, url: upCfg.url, api: upCfg.api, method: upCfg.method, log: say, ...(MAC ? { findToken } : {}) });
 let updateInfo = null, justUpdated = null;
 async function checkUpdate() { try { updateInfo = { ...(await updater.check()), at: Date.now() }; } catch (err) { updateInfo = { current: updater.version(), error: err.message, at: Date.now() }; } push({ type: 'update', update: updateInfo }); return updateInfo; }
 { // The first start after an update says what changed.
@@ -483,7 +485,7 @@ if (upCfg.check !== false) setTimeout(checkUpdate, 15000).unref?.();
 const host = cfg.allowPhone ? '0.0.0.0' : '127.0.0.1';
 server.listen(cfg.port || 3000, host, async () => {
   const port = server.address().port;
-  console.log(`\n  Storyloom is running.\n\n  On this PC:   http://localhost:${port}`);
+  console.log(`\n  Storyloom is running.\n\n  On this ${W.pc}:   http://localhost:${port}`);
   if (cfg.allowPhone) for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) console.log(`  On your phone (same Wi-Fi): http://${a.address}:${port}/?key=${cfg.accessKey}`);
   console.log(`\n  Notes are saved in: ${store.root}`);
   const h = await ai.health(); console.log(`  Storyteller: ${ai.name} (${ai.model}) - ${h.note}`);
