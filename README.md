@@ -135,6 +135,20 @@ Each story keeps its own stats in its save, so changing them never touches the w
 - **Export story** saves one Markdown file with a `## Turn N` heading for each turn, in order. You can pick a range of turns and include each turn's secret info.
 - **Restart adventure** starts over with the same character (a backup is saved first; your notes and narrator settings stay).
 
+## Save to Notion (optional)
+
+**Save to Notion** in the menu puts a copy of a story in your own Notion account. It's free: a free Notion plan is enough. If you never connect it, Storyloom sends nothing to Notion and everything else works the same, without an account or internet.
+
+1. In the menu, press **Save to Notion**, and follow the link to Notion's access tokens page.
+2. Press **New token**, name it Storyloom, and give it the **Notion API** capability. On a free plan you need to be the workspace's owner, which you are in a workspace you made yourself.
+3. Copy the token, paste it into Storyloom and press **Connect**. This step has to be done on the computer that runs Storyloom; after that you can save from your phone too.
+
+- **What's saved:** the text of the whole story as a private page, without pictures. A very long story is split over several pages. Secret info is left out unless you tick it.
+- **Saving again** updates the same page and replaces what's on it, including anything you typed there. **Save as a new page** leaves the old one alone.
+- **The key** can read and change what you can in Notion, so treat it like a password. It's kept in `config.json`, in this computer's settings, so don't share that file. If your Storyloom folder syncs (OneDrive, for example), the key syncs with it.
+- **Expiry:** Notion's keys run out after a year at most. Make a new one and connect again; Storyloom remembers which pages it made.
+- **To stop:** press **Disconnect**, and delete the token in Notion. Pages already saved stay in Notion.
+
 ## Worlds and Add story (no rebuild needed)
 
 Every story world is a plain Markdown file in your vault, in `Storyloom/Worlds`. The first time Storyloom starts it puts the starter worlds there (The Drowned Names of Vael and the others) plus `_Template.md`.
@@ -302,6 +316,7 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 - `lib/store.js`: saving, backups, recovery and live file watching
 - `lib/ai.js`: Ollama, Claude and demo storytellers
 - `lib/images.js`: scene pictures from ComfyUI or Automatic1111 / Forge
+- `lib/notion.js`: the optional Save to Notion
 - `lib/worldfiles.js`: reads and writes the world files
 - `lib/scan.js`: scans a story and builds a world from it
 - `lib/scanjob.js`: whole-story scans in the background, with saved progress

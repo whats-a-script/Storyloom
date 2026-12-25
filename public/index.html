@@ -32,7 +32,7 @@ button{cursor:pointer}
 .icon{width:44px;height:44px;border-radius:12px;border:0;background:transparent;display:grid;place-items:center;flex:none}
 .icon svg{width:22px;height:22px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
-input[type=text],textarea,select{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
+input[type=text],input[type=password],textarea,select{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
 textarea{resize:vertical;line-height:1.45}
 label{font-weight:700;font-size:14px;display:block;margin:0 0 6px}
 .muted{color:var(--muted)}
@@ -1007,7 +1007,7 @@ $('#pMenu').onclick=()=>{
   <div><label class="switch"><input type="checkbox" id="mStory" ${prefs.storyteller?'checked':''}> Storyteller mode</label><p class="small muted" style="margin:4px 0 0">Shows Edit text and Secret info on each turn.</p></div>
   <div><b>Saving</b><p class="small muted" style="margin:4px 0 0">Every turn is saved to disk the moment it finishes, and a full backup is kept every few turns.</p></div>
   <div class="row"><button class="btn" id="mSave">Save game</button><button class="btn" id="mBackups">Load a save</button><button class="btn" id="mOngoing">Ongoing games</button></div>
-  <div class="row"><button class="btn" id="mExport">Export story</button><button class="btn" id="mNotes">Notes</button><button class="btn" id="mNar">Narrator settings</button><a class="btn" href="${esc(obsLink('Home.md'))}">Open in Obsidian</a></div>
+  <div class="row"><button class="btn" id="mExport">Export story</button><button class="btn" id="mNotion">Save to Notion</button><button class="btn" id="mNotes">Notes</button><button class="btn" id="mNar">Narrator settings</button><a class="btn" href="${esc(obsLink('Home.md'))}">Open in Obsidian</a></div>
   <div class="row"><button class="btn" id="mRestart">Restart adventure</button><button class="btn" id="mDel">Delete story</button></div>
   <div class="row" style="justify-content:flex-end"><button class="btn pri" data-close>Done</button></div>`);
   $('#mBox').querySelectorAll('[name=imgMode]').forEach(r=>r.onchange=async()=>{try{await api('/api/settings',{method:'POST',body:{imageMode:r.value}});info.images.mode=r.value}catch(e){errBox(e.message)}});
@@ -1019,7 +1019,7 @@ $('#pMenu').onclick=()=>{
       o.innerHTML=r.ok?`<p style="margin:6px 0">It works: a picture in ${r.seconds} seconds from ${esc(r.url)}, using ${esc(r.model||'the image app')}.${r.mode==='off'?' Picture mode is Off, so choose Big moments or Every turn above.':''}</p><img src="${r.image}" alt="Test picture" style="max-width:100%;border-radius:8px">`
         :`<p style="margin:6px 0">${esc(r.error)}</p>${r.url?`<p class="muted" style="margin:0">Image app: ${esc(r.url)}${r.models?.length?`. Models it has: ${esc(r.models.slice(0,6).join(', '))}${r.model?`. Picked: ${esc(r.model)}`:''}`:''}.</p>`:''}`}
     catch(e){o.textContent=e.message}b.disabled=false};
-  $('#mBackups').onclick=showBackups;$('#mNar').onclick=narratorBox;$('#mNotes').onclick=notesBox;$('#mExport').onclick=exportBox;
+  $('#mBackups').onclick=showBackups;$('#mNar').onclick=narratorBox;$('#mNotes').onclick=notesBox;$('#mExport').onclick=exportBox;$('#mNotion').onclick=()=>notionBox();
   $('#mStory').onchange=e=>{prefs.storyteller=e.target.checked;savePrefs();renderFeed()};
   ['model','scanModel','helperModel'].forEach(k=>{const el=$('#md_'+k);if(el)el.onchange=async()=>{try{const r=await api('/api/settings',{method:'POST',body:{models:{[k]:el.value}}});info.models=r.models;info.model=r.models.model;$('#mdS').textContent='Saved. The next turn uses it.'}catch(e){$('#mdS').textContent=e.message}}});
   $('#mOngoing').onclick=()=>{closeModal();if(TTS.ok)speechSynthesis.cancel();closePanel();show('home');reload()};
@@ -1058,6 +1058,34 @@ function exportBox(){
     const r=await fetch(`/api/games/${encodeURIComponent(game.id)}/export?${q}`,{headers:{'x-storyloom-key':KEY}});if(!r.ok)throw new Error('The export failed ('+r.status+').');
     const blob=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${game.world.title} - ${game.char.name}.md`.replace(/[\\/:*?"<>|]/g,'');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
     $('#exM').textContent='Exported. Check your Downloads folder.'}catch(e){$('#exM').textContent=e.message}};
+}
+
+// Save to Notion: optional, with the player's own Notion account. Nothing is sent until they press Save.
+async function notionBox(msg=''){
+  const gid=game.id,path=`/api/games/${encodeURIComponent(gid)}/notion`;let n;
+  try{n=await api(path)}catch(e){errBox(e.message);return}
+  if(game?.id!==gid)return;
+  const head='<h2>Save to Notion</h2>',link=u=>/^https:\/\//.test(u||'')?`<a href="${esc(u)}" target="_blank" rel="noopener">Open it in Notion</a>`:'';
+  if(!n.connected){
+    modal(`${head}<p class="small muted" style="margin:0">Optional. This puts a copy of your story in your own Notion account, and a free Notion plan is enough. Storyloom works the same without it.</p>
+    ${n.canConnect?`<ol class="small" style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Open <a href="${esc(n.tokenPage)}" target="_blank" rel="noopener">Notion's access tokens page</a> and sign in, or make a free account.</li><li>Press <b>New token</b>, name it Storyloom and give it the <b>Notion API</b> capability.</li><li>Press <b>Create token</b>, copy it and paste it here.</li></ol>
+    <div><label for="ntK">Notion key</label><input type="password" id="ntK" autocomplete="off" spellcheck="false"></div>
+    <p class="small muted" style="margin:0">The key can read and change what you can in Notion, so treat it like a password. It stays in config.json on this computer. Don't share that file.</p>`:'<p class="small" style="margin:0">To connect your account, open this on the computer that runs Storyloom.</p>'}
+    <span class="small" id="ntM" role="status">${esc(msg)}</span>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button>${n.canConnect?'<button class="btn pri" id="ntC">Connect</button>':''}</div>`);
+    if(n.canConnect)$('#ntC').onclick=async()=>{const b=$('#ntC'),m=$('#ntM');b.disabled=true;m.textContent='Checking the key…';
+      try{await api('/api/notion',{method:'POST',body:{token:$('#ntK').value}});if(m.isConnected&&!$('#modal').hidden)notionBox('Connected.')}catch(e){m.textContent=e.message;b.disabled=false}};
+    return}
+  modal(`${head}<p class="small muted" style="margin:0">Connected${n.workspace?` to ${esc(n.workspace)}`:''}. Saves the text of the whole story, without pictures, as a private page. Very long stories take more than one page.</p>
+  ${n.saved?`<p class="small" style="margin:0">${n.saved.at?`Last saved ${esc(new Date(n.saved.at).toLocaleString())}${n.saved.pages>1?` on ${n.saved.pages} pages`:''}.`:'The last save didn\'t finish, so the copy in Notion may be missing turns.'} ${link(n.saved.url)}</p><p class="small muted" style="margin:0">Updating replaces what's on that page, including anything you wrote there yourself.</p>`:''}
+  <label class="switch small"><input type="checkbox" id="ntX"> Include each turn's secret info</label>
+  <span class="small" id="ntM" role="status">${esc(msg)}</span>
+  <div class="row" style="justify-content:flex-end">${n.canConnect?'<button class="btn" id="ntD">Disconnect</button>':''}<button class="btn" data-close>Close</button>${n.saved?'<button class="btn" id="ntF">Save as a new page</button><button class="btn pri" id="ntU">Update the page</button>':'<button class="btn pri" id="ntU">Save</button>'}</div>`);
+  const btns=['#ntD','#ntF','#ntU'].map(x=>$(x)).filter(Boolean),m=$('#ntM');
+  const go=async(fn,wait,ok)=>{btns.forEach(b=>b.disabled=true);m.textContent=wait;try{await fn();if(m.isConnected&&!$('#modal').hidden)notionBox(ok)}catch(e){m.textContent=e.message;btns.forEach(b=>b.disabled=false)}};
+  const save=fresh=>go(()=>api(path,{method:'POST',body:{secret:$('#ntX').checked,fresh}}),'Saving to Notion…','Saved to Notion.');
+  $('#ntU').onclick=()=>save(false);if($('#ntF'))$('#ntF').onclick=()=>save(true);
+  if($('#ntD'))$('#ntD').onclick=()=>go(()=>api('/api/notion',{method:'DELETE'}),'Disconnecting…','Disconnected. Pages already in Notion stay there. To cancel the key itself, delete it in Notion.');
 }
 
 /* ---------- live updates from the server ---------- */
