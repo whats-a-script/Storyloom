@@ -2,6 +2,10 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v22
+- **Live background:** rain, a storm, snow, stars, a city at night, firelight, fog or shifting colors behind the story, picked from what's happening, with colors that follow the mood. Moving, Still or Off in the menu.
+- Fixed: a turn's picture and text could overlap since v17.
+
 ## v20
 - **Update Storyloom:** in the menu, under Program, or with update.bat. It downloads the newest version from GitHub and keeps your settings, worlds and saves. Storyloom checks for a newer version when it starts.
 

@@ -18,6 +18,7 @@ import { Store, unTurn } from './lib/store.js';
 import { createUpdater } from './lib/updater.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const BACKDROPS = ['rain', 'storm', 'snow', 'stars', 'city', 'embers', 'fog', 'plain'], MOODS = ['calm', 'warm', 'tense', 'danger', 'mystery', 'sad', 'joyful'];
 if (+process.versions.node.split('.')[0] < 22) { console.error(`Storyloom needs Node.js 22 or newer. You have ${process.versions.node}. Get the LTS version from https://nodejs.org`); process.exit(1); }
 const say = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
@@ -156,6 +157,9 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
       if (turn.ch.goal) turn.ch.goal.next = g.st.objective;
     }
     if (j && typeof j.picture === 'string' && j.picture.trim()) turn.pic = j.picture.replace(/\s+/g, ' ').trim().slice(0, 400);
+    // The live background behind this moment: a scene and a mood, each from a short list.
+    { const sc = String(j?.backdrop || '').toLowerCase().trim(), md = String(j?.mood || '').toLowerCase().trim();
+      const bg = { ...(BACKDROPS.includes(sc) ? { scene: sc } : {}), ...(MOODS.includes(md) ? { mood: md } : {}) }; if (bg.scene || bg.mood) turn.bg = bg; }
     if (j && typeof j.secret === 'string' && j.secret.trim()) turn.secret = j.secret.trim().slice(0, 600);
     if (direct) { const lg = g.st.mem.events.findLast(x => x.n === n); if (lg) lg.direct = direct; }
     if (replaced) turn.versions = [...(replaced.versions || []), versionOf(replaced)].slice(-5);
@@ -173,7 +177,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
   }
 }
 // An earlier version of a turn, kept when you regenerate. Its game state stays in the states folder.
-const versionOf = t => ({ action: t.action, direct: t.direct, keep: t.keep, ev: t.ev, text: t.text, ch: t.ch, secret: t.secret, pic: t.pic, at: t.at, edits: t.edits });
+const versionOf = t => ({ action: t.action, direct: t.direct, keep: t.keep, ev: t.ev, text: t.text, ch: t.ch, secret: t.secret, pic: t.pic, bg: t.bg, at: t.at, edits: t.edits });
 
 // Put an earlier version of the latest turn back, keeping edits made since.
 function useVersion(e, k) {
