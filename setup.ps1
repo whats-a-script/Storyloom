@@ -126,11 +126,9 @@ function Get-ModelPlacement($model) {
 }
 
 function Suggest-Model($gb, $usable = $true) {
-  if (-not $usable) { return 'llama3.2:3b' }
-  if ($gb -ge 24) { return 'gemma2:27b' }
-  if ($gb -ge 16) { return 'qwen2.5:14b' }
-  if ($gb -ge 12) { return 'mistral-nemo' }
-  return 'llama3.1:8b'
+  if (-not $usable) { return 'hermes3:3b' }
+  if ($gb -ge 48) { return 'hermes3:70b' }
+  return 'hermes3'
 }
 
 # Scene pictures: look for an image app already running on this PC.
@@ -284,22 +282,23 @@ try {
   # 3. Model
   Step 3 'Choosing a storyteller model for your graphics card'
   $gpu = Get-Gpu
-  $suggest = 'llama3.1:8b'
+  $suggest = 'hermes3'
   $cpuOnly = ($gpu -and -not $gpu.Usable)
   if ($cpuOnly) {
     $suggest = Suggest-Model 0 $false
     Say "  Found: $($gpu.Name). That's graphics built into the processor, which Ollama can't use, so the storyteller will run on the processor."
-    Say '  On the processor, a small model is several times faster. llama3.2:3b keeps turns to a reasonable wait; bigger models can take minutes per turn.'
+    Say '  On the processor, a small model is several times faster. hermes3:3b keeps turns to a reasonable wait; bigger models can take minutes per turn.'
   }
   elseif ($gpu -and $gpu.GB -gt 0) { $suggest = Suggest-Model $gpu.GB; Say "  Found: $($gpu.Name) with about $($gpu.GB) GB of memory." }
   else { Say "  Couldn't read your graphics card's memory, so the safe choice is suggested." }
   if (-not $cpuOnly) { Say '  Bigger models write better stories but take longer per turn. Whatever doesn''t fit on the card runs from system RAM.' }
-  Say '  Rough guide: 8 GB llama3.1:8b, 12 GB mistral-nemo, 16 GB qwen2.5:14b, 24 GB gemma2:27b. Any model from ollama.com/library works.'
+  Say '  Storyloom uses Hermes 3: hermes3:3b without a graphics card, hermes3 (8B, about 5 GB) with one, hermes3:70b (about 40 GB) with 48 GB or more. Any model from ollama.com/library works.'
   if (-not $Model) {
     $current = $cfg.ai.model
     if ($current -and $current -ne $suggest -and (Test-Path (Join-Path $Here 'config.json'))) {
-      if ($cpuOnly) { Say "  Your current model is $current, which is slow on this PC. Press Enter to switch to $suggest, or type $current to keep it." }
-      elseif ($current -in @('llama3.2:3b', 'llama3.2:1b', 'qwen2.5:1.5b', 'qwen2.5:3b') -and $gpu -and $gpu.Usable) { Say "  Your current model is $current, a small one picked for a PC without a graphics card. This PC can run $suggest. Press Enter to use it, or type $current to keep it." }
+      if ($cpuOnly) { Say "  Your current model is $current, which isn't the one setup picks for this PC. Press Enter to switch to $suggest, or type $current to keep it." }
+      elseif ($current -in @('hermes3:3b', 'llama3.2:3b', 'llama3.2:1b', 'qwen2.5:1.5b', 'qwen2.5:3b') -and $gpu -and $gpu.Usable) { Say "  Your current model is $current, a small one picked for a PC without a graphics card. This PC can run $suggest. Press Enter to use it, or type $current to keep it." }
+      elseif ($current -in @('llama3.1:8b', 'mistral-nemo', 'qwen2.5:14b', 'gemma2:27b')) { Say "  Your current model is $current, which setup used to pick. Storyloom now uses Hermes 3. Press Enter to switch to $suggest, or type $current to keep it." }
       else { Say "  Your current model is $current." ; $suggest = $current }
     }
     $Model = Ask 'Which model?' $suggest

@@ -6,7 +6,7 @@
   "ai": {
     "backend": "ollama",
     "ollamaUrl": "http://127.0.0.1:11434",
-    "model": "llama3.1:8b",
+    "model": "hermes3",
     "numCtx": 8192,
     "numGpu": null,
     "keepAlive": "30m",
