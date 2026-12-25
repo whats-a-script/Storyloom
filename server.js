@@ -470,7 +470,8 @@ const server = http.createServer(async (req, res) => {
       }
       if (p[2] === 'picture' && M === 'POST') {
         const b = await body(req), draw = b.draw !== false, n = +b.n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
-        if (draw && !images.enabled) return fail(res, 400, 'Pictures need an image generator such as ComfyUI. Run setup.bat again and say yes to pictures, or see the README.');
+        // ComfyUI may have been started or installed since setup, so look for it before giving up.
+        if (draw && !images.enabled && !(await images.locate())) return fail(res, 400, 'Storyloom couldn\'t find ComfyUI. Start ComfyUI, wait until it has finished loading, then try again. If you don\'t have it yet, see Scene pictures in the README. You can still save the description for the story.');
         // The player's own description of what to draw ('' goes back to the story's own), and their character's look.
         // With steer, the description is also true in the story and shapes the next passage; draw: false only saves it.
         if (typeof b.prompt === 'string') { const own = b.prompt.replace(/\s+/g, ' ').trim().slice(0, 800) || null; store.setTurnPic(e, n, { picOwn: own, picSteer: own && b.steer === true ? true : null }); store.writeNotes(e); }
