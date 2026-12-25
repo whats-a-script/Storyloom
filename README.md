@@ -29,12 +29,10 @@ Setup sends you to the download page for **Node.js** and **Ollama** if they're m
 
 | Mac | Storyteller |
 |---|---|
-| Apple chip, 8 GB | `llama3.2:3b` |
-| Apple chip, 16 or 18 GB | `llama3.1:8b` |
-| Apple chip, 24 GB | `mistral-nemo` |
-| Apple chip, 32 or 36 GB | `qwen2.5:14b` |
-| Apple chip, 48 GB or more | `gemma2:27b` |
-| Intel chip, any size | `llama3.2:3b`, on the processor |
+| Apple chip, 8 GB | `hermes3:3b` (about 2 GB) |
+| Apple chip, 16 GB or more | `hermes3` (8B, about 5 GB) |
+| Apple chip, 96 GB or more | `hermes3:70b` (about 40 GB) |
+| Intel chip, any size | `hermes3:3b`, on the processor |
 
 **What's different on a Mac:**
 
@@ -56,7 +54,7 @@ You don't need to run setup again for a new version. In the app menu, under **Pr
 
 ## Picking a model
 
-Setup suggests one from the table above. An Apple chip shares its memory between the model, macOS and everything else that's open, so a model should take well under half of it. To add one yourself, run for example `ollama pull mistral-nemo` in Terminal, then pick it in the app menu. `ollama ps` shows whether a model runs on the graphics (GPU, fast) or the processor (CPU, slow).
+Setup suggests one from the table above. An Apple chip shares its memory between the model, macOS and everything else that's open, so a model should take well under half of it. Hermes 3 has no size between 8B and 70B. On a Mac with 24 GB or more you can also try a bigger model from another family, such as `mistral-nemo` (24 GB), `qwen2.5:14b` (32 GB) or `gemma2:27b` (48 GB): run for example `ollama pull mistral-nemo` in Terminal, then pick it in the app menu. `ollama ps` shows whether a model runs on the graphics (GPU, fast) or the processor (CPU, slow).
 
 On an Intel Mac, setup also offers two extra small models (`qwen2.5:1.5b` for scanning and `llama3.2:1b` for quick jobs) and uses all of the processor's cores. On Intel and 8 GB Macs it lowers the context to 6144 and sends a little less memory each turn, which keeps turns quicker.
 
