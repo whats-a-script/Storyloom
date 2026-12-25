@@ -2,6 +2,10 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v24
+- **New world, Everything Must Go Down:** a dark comedy dungeon crawl on live television. You're locked in a department store that goes six floors down, with levels, loot with a catch, staff badges, sponsors, an audience to win over and a loyal shopping trolley. It's added to your worlds the next time Storyloom starts.
+- Fixed: when a world sets the next goal itself, the storyteller no longer replaces it with one it made up.
+
 ## v23
 - **Hermes 3 is the storyteller:** new installs use `hermes3` in Ollama, and setup suggests it. Your current model stays until you switch: run `ollama pull hermes3`, then pick it under Models in the menu, or run setup again.
 
