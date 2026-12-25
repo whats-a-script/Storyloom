@@ -222,6 +222,15 @@ Storyloom can draw a picture of the scene and show it beside the passage, on the
 - **The first picture is the slowest:** ComfyUI loads the model the first time, which can take a minute or two. Storyloom waits up to 10 minutes (`timeoutSec`).
 - Picture settings live under `images` in `config.json` (in this Mac's profile): `backend` (comfyui, a1111 or none), `url`, `mode`, `width`, `height`, `steps`, `checkpoint` (a file name to use one model in particular), `timeoutSec` and `unloadOllama`.
 
+## Live background
+
+Behind the story, a quiet animated scene follows what's happening: **rain**, a **storm** (with the odd soft flash of lightning), **snow**, **stars**, a **city at night** with windows that come on and off, **firelight** for taverns and campfires, drifting **fog**, or **shifting colors**. Its colors follow the mood of the moment: calm, warm, tense, danger, mystery, sad or joyful.
+
+- **How it's picked:** each turn, the storyteller names the backdrop and the mood along with the rest of the turn's records. Older turns are matched from words in the passage, like rain, fire or city, and the world's own look.
+- **Light on your computer:** it draws a few dozen dots and lines at up to 30 frames a second, and stops when the window is hidden, so it doesn't compete with Ollama or ComfyUI for the graphics card.
+- **Easy to read:** each turn sits on its own dark panel over the scene.
+- **Moving, Still or Off:** in the menu, under Live background, kept for each device. If your computer is set to reduce motion, it starts as Still.
+
 ## The narrator
 
 Press the speaker button at the top of a story, or open the menu and pick **Narrator settings**.

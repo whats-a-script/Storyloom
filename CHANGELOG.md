@@ -2,6 +2,10 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v22
+- **Live background:** rain, a storm, snow, stars, a city at night, firelight, fog or shifting colors behind the story, picked from what's happening, with colors that follow the mood. Moving, Still or Off in the menu.
+- Fixed: a turn's picture and text could overlap since v17.
+
 ## v21
 - **Storyloom for Mac:** its own version, on the repository's mac branch, with setup.command, start.command and update.command. Setup picks a storyteller model that fits the Mac's chip and memory. Update Storyloom gets new versions from the mac branch. The Windows version stays on the main branch.
 
