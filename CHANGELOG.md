@@ -2,6 +2,9 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v25
+- **Save to Notion:** optional, in the menu next to Export story. Connect your own Notion account (the free plan is enough) and Storyloom puts a copy of the story there; saving again updates the same page. Without it, nothing changes and nothing is sent.
+
 ## v24
 - **New world, Everything Must Go Down:** a dark comedy dungeon crawl on live television. You're locked in a department store that goes six floors down, with levels, loot with a catch, staff badges, sponsors, an audience to win over and a loyal shopping trolley. It's added to your worlds the next time Storyloom starts.
 - **World files:** a tracked value can be `locked` so only triggers change it, and triggers can react to `every turn` and to a roll (`roll succeeds`, `fails`, `critical`, `fumble`, or `free` in Story mode), to what you carry (`carrying: silver key`) and to where you are (`place: mill`). `Take:` removes an item.

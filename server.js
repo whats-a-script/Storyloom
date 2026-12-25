@@ -18,6 +18,7 @@ import { Store, unTurn } from './lib/store.js';
 import { createUpdater } from './lib/updater.js';
 import { MAC, PLATFORM, W, thisComputer, profileKey, newProfileKey } from './lib/host.js';
 import { findToken } from './lib/mac.js';
+import { createNotion, storyPages, TOKEN_PAGE } from './lib/notion.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const BACKDROPS = ['rain', 'storm', 'snow', 'stars', 'city', 'embers', 'fog', 'plain'], MOODS = ['calm', 'warm', 'tense', 'danger', 'mystery', 'sad', 'joyful'];
@@ -210,6 +211,29 @@ function exportStory(e, { secret = false, from = null, to = null } = {}) {
   return md;
 }
 
+// Save to Notion (optional). The player's key and the pages each story was saved to are kept in this
+// computer's own settings, and the key is never sent to the browser.
+let notion = { ...(prof.notion || {}) };
+const notionSaving = new Set();
+function setNotion(f) { notion = { ...notion, ...f }; for (const k of Object.keys(notion)) if (notion[k] == null) delete notion[k]; saveMine(p => { p.notion = notion; }); }
+const notionFor = token => createNotion({ token, api: cfg.notion?.api });
+function notionState(req, e) {
+  const s = notion.stories?.[e.id];
+  return { connected: !!notion.token, workspace: notion.workspace || '', canConnect: isLocal(req), tokenPage: TOKEN_PAGE, saved: s?.pages?.length ? { url: s.pages[0].url, pages: s.pages.length, at: s.at } : null };
+}
+async function saveToNotion(e, { secret = false, fresh = false } = {}) {
+  if (!notion.token) throw new Error('Connect your Notion account first.');
+  if (!e.turns.length) throw new Error('There is nothing to save yet. Play the first turn.');
+  if (notionSaving.has(e.id)) throw new Error('This story is already being saved to Notion.');
+  notionSaving.add(e.id);
+  try {
+    const pages = storyPages(e.meta, e.turns, { secret });
+    const keep = (list, at = null) => setNotion({ stories: { ...notion.stories, [e.id]: { pages: list.slice(), at } } });   // no time until every page is written
+    keep(await notionFor(notion.token).save(pages, fresh ? [] : notion.stories?.[e.id]?.pages, list => keep(list)), Date.now());
+    say(`Saved "${e.dir}" to Notion.`);
+  } finally { notionSaving.delete(e.id); }
+}
+
 // One picture at a time, so the graphics card isn't asked for two at once.
 let paintQueue = Promise.resolve();
 function paint(e, t) {
@@ -364,6 +388,15 @@ const server = http.createServer(async (req, res) => {
       }
       return send(res, 200, { mode: images.mode });
     }
+    if (p[0] === 'notion' && !p[1] && (M === 'POST' || M === 'DELETE')) {
+      if (!isLocal(req)) return fail(res, 403, 'Connect or disconnect Notion on the computer that runs Storyloom.');
+      if (M === 'DELETE') { setNotion({ token: null, workspace: null }); return send(res, 200, { ok: true }); }
+      const token = String((await body(req)).token || '').trim();
+      if (!/^[\x21-\x7e]{20,500}$/.test(token)) return fail(res, 400, 'That doesn\'t look like a Notion key. Copy the whole key from Notion and paste it here.');
+      const { workspace } = await notionFor(token).me();
+      setNotion({ token, workspace }); say('Connected to Notion.');
+      return send(res, 200, { ok: true });
+    }
     if (p[0] === 'pictures' && p[1] === 'test' && M === 'POST') {
       const file = path.join(store.root, '.storyloom-test.png'); try { fs.rmSync(file, { force: true }); } catch {}
       say('Testing pictures...');
@@ -464,6 +497,8 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'no-store' });
         return res.end(md);
       }
+      if (p[2] === 'notion' && M === 'GET') return send(res, 200, notionState(req, e));
+      if (p[2] === 'notion' && M === 'POST') { const b = await body(req); await saveToNotion(e, { secret: !!b.secret, fresh: !!b.fresh }); return send(res, 200, notionState(req, e)); }
       if (p[2] === 'backups' && M === 'GET') return send(res, 200, { backups: store.backups(e) });
       if (p[2] === 'restore' && M === 'POST') { store.restore(e, String((await body(req)).file || '')); return send(res, 200, pub(e)); }
     }
