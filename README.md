@@ -133,7 +133,7 @@ Version 16 adds seven stories that start in the middle of things: the opening tu
 
 Version 24 adds one more, also added once:
 
-- **Everything Must Go Down** (game-show dungeon comedy, RPG mode): the doors of a dead department store lock at midnight and the only exit is six floors down, on live television. Beat each Floor Manager, take the brass key and ride the lift. The game tracks your floor, level, XP, applause, store credit and the hours to closing.
+- **Everything Must Go Down** (game-show dungeon comedy, RPG mode): the doors of a dead department store lock at midnight and the only exit is six floors down, on live television. Beat each Floor Manager, take the brass key and ride the lift. The game tracks your floor, level, XP, applause, store credit and the minutes to closing.
 
 To add a new story, pick one of these:
 
@@ -181,8 +181,8 @@ With **Keep the story going** (on by default when you start a story), reaching y
 
 Worlds can have three extra sections, written in the world file (the template in Add story shows each one):
 
-- **Tracked**: values the game keeps, like gold, reputation, supplies or a quest stage. Each has a starting value, can be shown or hidden, and numbers can have a range. The storyteller updates them each turn, following each value's update rule; changes show under the turn and the values show in the side panel (hidden ones only in Storyteller mode).
-- **Triggers**: things that happen when conditions are met. A trigger can wait for a turn number, the start of the story, a situation the storyteller judges ("the player enters the mill"), a tracked value ("Gold at least 50"), a chance roll, the character you play, or other triggers having fired (or not). When it fires it can show a message, guide the next passage, add a hidden truth, change the objective, change tracked values (including dice, like "Gold - 1d6"), raise or lower a skill, offer choices, or end the story. Each fires once unless it says "Repeat: yes".
+- **Tracked**: values the game keeps, like gold, reputation, supplies or a quest stage. Each has a starting value, can be shown or hidden, and numbers can have a range. The storyteller updates them each turn, following each value's update rule; changes show under the turn and the values show in the side panel (hidden ones only in Storyteller mode). Mark a value `locked` and only triggers can change it.
+- **Triggers**: things that happen when conditions are met. A trigger can wait for a turn number, the start of the story, a situation the storyteller judges ("the player enters the mill"), a tracked value ("Gold at least 50"), a chance roll, the character you play, or other triggers having fired (or not). When it fires it can show a message, guide the next passage, add a hidden truth, change the objective, change tracked values (including dice, like "Gold - 1d6"), raise or lower a skill, offer choices, or end the story. Each fires once unless it says "Repeat: yes". They can also react to every turn (`every turn`) or to a roll (`roll succeeds`, `roll fails`, `roll critical`, `roll fumble`, or `roll free` in Story mode).
 - **Lore**: entries with keywords. The storyteller reads an entry only when one of its keywords comes up, so a world can hold a lot of background without slowing every turn.
 
 ## Playing on a Mac and a PC
