@@ -11,8 +11,8 @@ import { TEMPLATE } from './lib/worldfiles.js';
 import { scanStory } from './lib/scan.js';
 import { ScanJobs } from './lib/scanjob.js';
 import { createImages, picFile, picRe, MODES } from './lib/images.js';
-import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens, rollsOn, steerOf } from './lib/engine.js';
-import { writeFresh } from './lib/repeat.js';
+import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens, repeatRules, rollsOn, steerOf } from './lib/engine.js';
+import { repeatFilter, writeFresh } from './lib/repeat.js';
 import { findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
 import { Store, unTurn } from './lib/store.js';
@@ -145,8 +145,9 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     let text;
     if (resume) { text = g.world.resumeText; out({ type: 'text', text }); }
     else {
-      const prompt = narratePrompt(g, e.turns, action, ev, cfg.memory, direct), maxTokens = storyTokens(g, cfg.ai);
-      text = (await writeFresh(onText => ai.stream(prompt, onText, ac.signal, { maxTokens }), e.turns.slice(-6).map(t => t.text), t => out({ type: 'text', text: t }))).trim();
+      const prompt = narratePrompt(g, e.turns, action, ev, cfg.memory, direct), maxTokens = storyTokens(g, cfg.ai); let tries = 0;
+      const write = onText => { if (tries++) out({ type: 'status', text: 'That was repeating itself. Writing it again…' }); return ai.stream(prompt, onText, ac.signal, { maxTokens }); };
+      text = (await writeFresh(write, t => out({ type: 'text', text: t }), ai.canned ? {} : repeatRules(g, e.turns, action, direct))).trim();
     }
     if (!text) throw new Error('The storyteller returned nothing. Try again.');
     out({ type: 'status', text: 'Updating memory…' });
@@ -259,7 +260,7 @@ async function summarize(e) {
   const upto = last - 5, fold = e.turns.filter(t => t.n > s.sumThrough && t.n <= upto); if (!fold.length) return;
   e.summing = true;
   try {
-    const txt = (await ai.text(summaryPrompt(e.meta, fold))).trim();
+    const txt = repeatFilter()(await ai.text(summaryPrompt(e.meta, fold))).text;
     if (txt && !e.busy) { e.meta.st.summary = txt.slice(0, 3000); e.meta.st.sumThrough = upto; store.commitMem(e); push({ type: 'memory', gameId: e.id }); }
   } catch (err) { say('Summary skipped:', err.message); }
   e.summing = false;
