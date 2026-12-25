@@ -149,6 +149,10 @@ Version 16 adds seven stories that start in the middle of things: the opening tu
 - **Saltgrass Station** (weird western): a stranger walked in off the salt flats, and a dead telegraph line has a warning.
 - **The Lantern Bakery** (cozy fantasy, dice off): rekindle a star-lantern before the guild inspector arrives at dawn.
 
+Version 24 adds one more, also added once:
+
+- **Everything Must Go Down** (game-show dungeon comedy, RPG mode): the doors of a dead department store lock at midnight and the only exit is six floors down, on live television. Beat each Floor Manager, take the brass key and ride the lift. The game tracks your floor, level, XP, applause, store credit and the hours to closing.
+
 To add a new story, pick one of these:
 
 - In the app, press **Add story**. Paste a world file, load one from your PC (.md, .txt or .json), or press **Use the template** and fill it in. Then press **Add story** and it opens straight to character setup.
