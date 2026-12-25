@@ -148,7 +148,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     let j = null; try { j = await ai.json(statePrompt(g, action, ev, text, direct), ac.signal); } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
     if (ac.signal.aborted) throw stopped();
     const turn = { n, action: action || null, direct: direct || null, keep: !!(direct && keep), ev, text, ch: null, at: Date.now(), ...(resume ? { resumed: true } : {}) };
-    turn.ch = applyState(g, j, n, text); g.st.turn = n;
+    turn.ch = applyState(g, j, n, text, ev); g.st.turn = n;
     if (g.st.needGoal) {
       out({ type: 'status', text: 'Goal reached. Choosing the next one…' });
       let next = '';
