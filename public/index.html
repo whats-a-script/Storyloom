@@ -153,7 +153,14 @@ footer{padding:30px 16px calc(30px + var(--safe-b));text-align:center}
 .ttools button:disabled{opacity:.35}
 .vers{display:inline-flex;align-items:center;gap:2px}
 .pic{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;display:block;background:var(--panel)}
-.scene{container-type:inline-size}.sgrid{display:grid;gap:12px}.scol{display:grid;gap:8px;align-content:start}
+/* Live background */
+#livebg{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;display:none}
+body.livebg #livebg{display:block}
+body.livebg .view{position:relative;z-index:1}
+body.livebg #feed .turn{background:color-mix(in srgb,var(--bg) 87%,transparent);border-radius:16px;padding:14px 16px}
+:root[data-theme=light] #livebg{opacity:.45}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]) #livebg{opacity:.45}}
+.tscene{container-type:inline-size}.sgrid{display:grid;gap:12px}.scol{display:grid;gap:8px;align-content:start}
 @container (min-width:560px){.sgrid{grid-template-columns:minmax(220px,42%) 1fr;gap:18px;align-items:start}.scol{position:sticky;top:12px}.sgrid>.narr>p:first-child{margin-top:0}}
 .picwait{aspect-ratio:16/9;border-radius:16px;border:1.5px dashed var(--w);display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted)}
 .modechip{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:700;margin-bottom:6px}
@@ -335,6 +342,63 @@ const prefs=Object.assign({secret:false},JSON.parse(localStorage.getItem('sl:pre
 const savePrefs=()=>localStorage.setItem('sl:prefs',JSON.stringify(prefs));
 
 function skipLine(r){const n=r.skipped.length,pl=n>1,why=r.skipWhy==='slow'?`because the model took too long on ${pl?'them':'it'}`:r.skipWhy==='error'?`because Ollama gave an error on ${pl?'them':'it'}`:`because the model's answers couldn't be read`;const lot=r.parts&&n*2>=r.parts;return `${n} part${pl?'s were':' was'} skipped ${why}.`+(lot?` With that many skipped, this world mostly comes from the parts that were read, so characters and places from later in the story may be missing. ${r.skipWhy==='slow'?'Try a smaller scanning model in the menu, or a quick scan.':'Try qwen2.5:3b for scanning in the menu (a little slower, but steadier), then scan again.'}`:'');}
+/* ---------- live background: a light animated scene behind the story ---------- */
+// One canvas behind the page. The scene (rain, storm, snow, stars, city, embers, fog or plain) and the
+// mood colors come from each turn; older turns fall back to words in the passage and the world's look.
+// It runs at up to 30 frames a second with a few dozen particles, stops when the tab is hidden, and
+// draws one still frame when the system asks for reduced motion or the player picks Still.
+const LiveBg=(()=>{
+  const PAL={calm:['#1b2a44','#3a5874'],warm:['#331b12','#7a4524'],tense:['#171a28','#3b2d47'],danger:['#260b10','#5c1b22'],mystery:['#0e1528','#2c2350'],sad:['#19202d','#3b4354'],joyful:['#24396a','#b9775a']};
+  const COUNT={rain:110,storm:150,snow:80,stars:150,city:110,embers:60,fog:6,plain:0};
+  let cv,cx,W=0,H=0,dpr=1,parts=[],scene='plain',mood='calm',look=null,cur=null,raf=0,last=0,mode='on',on=false,flash=0,nextFlash=0,shoot=null,sky=null,winT=0;
+  const rgb=h=>[1,3,5].map(i=>parseInt(String(h).slice(i,i+2),16)||0);
+  const mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+  const css=(c,a=1)=>`rgba(${c.map(Math.round).join(',')},${a})`;
+  function target(){const p=PAL[mood]||PAL.calm,t=[rgb(p[0]),rgb(p[1])];if(look?.sky)for(let i=0;i<2;i++)t[i]=mix(t[i],rgb(look.sky[i]),.25);if(scene==='stars'||scene==='city'){t[0]=mix(t[0],[4,6,16],.55);t[1]=mix(t[1],[12,14,30],.35)}if(scene==='snow'||scene==='fog'){t[1]=mix(t[1],[120,130,150],.25)}return t}
+  function init(){if(cv||cx===false)return;const c=document.createElement('canvas');const x=c.getContext?.('2d');if(!x){cx=false;return}cv=c;cx=x;cv.id='livebg';cv.setAttribute('aria-hidden','true');document.body.prepend(cv);addEventListener('resize',()=>{if(on){size();if(mode!=='on')frame(performance.now(),true)}});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&on&&mode==='on')loop()})}
+  function size(){dpr=Math.min(1.5,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.ceil(W*dpr);cv.height=Math.ceil(H*dpr);cx.setTransform(dpr,0,0,dpr,0,0);seed()}
+  function mk(any){const r=Math.random;switch(scene){
+    case'rain':case'storm':return{x:r()*W,y:any?r()*H:-30,l:12+r()*16,v:(scene==='storm'?14:10)+r()*8};
+    case'snow':return{x:r()*W,y:any?r()*H:-10,r:1+r()*2.4,v:.35+r()*.8,p:r()*6.3};
+    case'stars':case'city':return{x:r()*W,y:r()*H*(scene==='city'?.62:1),r:r()*1.3+.3,p:r()*6.3,s:.4+r()*1.4};
+    case'embers':return{x:r()*W,y:any?r()*H:H+10,r:1+r()*2.2,v:.35+r()*.9,p:r()*6.3};
+    case'fog':return{x:r()*W,y:H*(.25+r()*.75),r:220+r()*280,v:(r()-.5)*.3};}return{}}
+  function seed(){const n=Math.max(scene==='fog'?4:0,Math.round((COUNT[scene]||0)*Math.max(.35,Math.min(1,W*H/(1440*900)))));parts=Array.from({length:n},()=>mk(true));sky=scene==='city'?skyline():null}
+  // A city skyline drawn once to its own canvas; a few windows switch on and off now and then.
+  function skyline(){const c=document.createElement('canvas');c.width=Math.ceil(W);c.height=Math.ceil(H*.5);const g=c.getContext('2d'),r=Math.random,bs=[];let x=-10;while(x<W){const w=34+r()*70,h=c.height*(.25+r()*.7);bs.push({x,w,h,win:Array.from({length:Math.floor(w/12)*Math.floor(h/16)},()=>r()<.28)});x+=w+2+r()*6}const draw=()=>{g.clearRect(0,0,c.width,c.height);for(const b of bs){g.fillStyle='rgba(6,6,14,.94)';g.fillRect(b.x,c.height-b.h,b.w,b.h);const cols=Math.floor(b.w/12);b.win.forEach((lit,i)=>{if(!lit)return;g.fillStyle='rgba(255,214,140,.55)';g.fillRect(b.x+4+(i%cols)*12,c.height-b.h+6+Math.floor(i/cols)*16,5,7)})}};draw();return{c,bs,draw}}
+  function frame(now,force){
+    if(!on)return;if(!force&&mode==='on'){raf=requestAnimationFrame(frame);if(now-last<33)return}const dt=Math.min(3,(now-last)/16.7||1);last=now;
+    const t=target();cur=cur?cur.map((c,i)=>mix(c,t[i],force&&mode!=='on'?1:.02*dt)):t;
+    const shift=scene==='plain'&&mode==='on'?Math.sin(now/9000)*.12:0;const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,css(mix(cur[0],cur[1],Math.max(0,shift))));g.addColorStop(1,css(mix(cur[1],cur[0],Math.max(0,-shift))));cx.fillStyle=g;cx.fillRect(0,0,W,H);
+    const move=mode==='on';
+    if(scene==='rain'||scene==='storm'){cx.strokeStyle='rgba(190,210,235,.32)';cx.lineWidth=1;cx.beginPath();for(const p of parts){cx.moveTo(p.x,p.y);cx.lineTo(p.x-p.l*.25,p.y+p.l);if(move){p.y+=p.v*dt;p.x-=p.v*.25*dt;if(p.y>H||p.x<-20)Object.assign(p,mk(false),{x:Math.random()*(W+60)})}}cx.stroke();
+      if(scene==='storm'&&move){if(!nextFlash)nextFlash=now+9000+Math.random()*9000;if(now>nextFlash){flash=1;nextFlash=now+9000+Math.random()*9000}if(flash>0){cx.fillStyle=`rgba(225,235,255,${.12*flash})`;cx.fillRect(0,0,W,H);flash=Math.max(0,flash-.06*dt)}}}
+    else if(scene==='snow'){cx.fillStyle='rgba(240,244,255,.75)';for(const p of parts){cx.beginPath();cx.arc(p.x+Math.sin(p.p)*6,p.y,p.r,0,6.3);cx.fill();if(move){p.y+=p.v*dt;p.p+=.02*dt;if(p.y>H+5)Object.assign(p,mk(false))}}}
+    else if(scene==='stars'||scene==='city'){for(const p of parts){const a=.35+.45*(move?(Math.sin(now/1000*p.s+p.p)+1)/2:.6);cx.fillStyle=`rgba(235,238,255,${a})`;cx.fillRect(p.x,p.y,p.r,p.r)}
+      if(scene==='stars'&&move){if(!shoot&&Math.random()<.002*dt)shoot={x:Math.random()*W*.7,y:Math.random()*H*.4,k:0};if(shoot){const len=90;cx.strokeStyle=`rgba(255,255,255,${.5*(1-shoot.k)})`;cx.beginPath();cx.moveTo(shoot.x,shoot.y);cx.lineTo(shoot.x-len,shoot.y-len*.35);cx.stroke();shoot.x+=9*dt;shoot.y+=3*dt;shoot.k+=.03*dt;if(shoot.k>=1)shoot=null}}
+      if(sky){if(move&&now-winT>1800){winT=now;const b=sky.bs[Math.floor(Math.random()*sky.bs.length)];if(b?.win.length){const i=Math.floor(Math.random()*b.win.length);b.win[i]=!b.win[i];sky.draw()}}const glow=cx.createLinearGradient(0,H*.55,0,H);glow.addColorStop(0,'rgba(255,150,80,0)');glow.addColorStop(1,'rgba(255,150,80,.18)');cx.fillStyle=glow;cx.fillRect(0,H*.55,W,H*.45);cx.drawImage(sky.c,0,H-sky.c.height)}}
+    else if(scene==='embers'){const glow=cx.createLinearGradient(0,H*.6,0,H);glow.addColorStop(0,'rgba(255,120,40,0)');glow.addColorStop(1,'rgba(255,120,40,.22)');cx.fillStyle=glow;cx.fillRect(0,H*.6,W,H*.4);for(const p of parts){cx.fillStyle=`rgba(255,${150+Math.round(60*Math.sin(p.p))},70,${.35+.35*(move?(Math.sin(now/300+p.p)+1)/2:.5)})`;cx.beginPath();cx.arc(p.x+Math.sin(p.p+p.y/60)*8,p.y,p.r,0,6.3);cx.fill();if(move){p.y-=p.v*dt;p.p+=.03*dt;if(p.y<-10)Object.assign(p,mk(false))}}}
+    else if(scene==='fog'){for(const p of parts){const g2=cx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);g2.addColorStop(0,'rgba(220,225,235,.14)');g2.addColorStop(1,'rgba(220,225,235,0)');cx.fillStyle=g2;cx.fillRect(p.x-p.r,p.y-p.r,p.r*2,p.r*2);if(move){p.x+=p.v*dt;if(p.x<-p.r)p.x=W+p.r;if(p.x>W+p.r)p.x=-p.r}}}
+  }
+  function loop(){cancelAnimationFrame(raf);last=performance.now()-40;raf=requestAnimationFrame(frame)}
+  return{
+    // mode: 'on' (moving), 'still' (one frame) or 'off'
+    set(o){init();if(!cv){document.body.classList.remove('livebg');return}const sc=o.scene||'plain',md=o.mood||'calm',ch=sc!==scene;scene=sc;mood=md;look=o.look||null;mode=o.mode||'on';on=mode!=='off'&&o.visible!==false;document.body.classList.toggle('livebg',on);if(!on){cancelAnimationFrame(raf);return}if(ch||!W)size();if(mode==='on')loop();else{cancelAnimationFrame(raf);frame(performance.now(),true)}},
+    get state(){return{scene,mood,mode,on,particles:parts.length}}
+  };
+})();
+window.LiveBg=LiveBg; // for checking from the browser console
+// Which scene and mood fit this turn: what the storyteller said, or else words in the passage and the world.
+const BG_WORDS=[['storm',/\b(thunder|lightning|storm|gale|tempest)\b/],['rain',/\b(rain|raining|drizzle|downpour|wet streets?)\b/],['snow',/\b(snow|snowing|blizzard|sleet|frost-?bitten)\b/],['embers',/\b(fire|fireplace|hearth|tavern|inn|forge|campfire|candle-?lit|torch(es)?)\b/],['fog',/\b(fog|mist|haze)\b/],['city',/\b(city|street|skyline|neon|alley|downtown|rooftops?)\b/],['stars',/\b(stars?|night sky|moonlight|space|void)\b/]];
+function bgFor(g,t){
+  if(t?.bg?.scene)return{scene:t.bg.scene,mood:t.bg.mood||'calm'};
+  const txt=String((t?.text||'').slice(-1200)+' '+(g.st.location||'')+' '+(g.st.time||'')).toLowerCase();
+  for(const [sc,re] of BG_WORDS)if(re.test(txt))return{scene:sc,mood:t?.bg?.mood||'calm'};
+  const k=g.world.look?.kind;return{scene:k==='space'?'stars':k==='city'?'city':k==='sea'?'fog':'plain',mood:t?.bg?.mood||'calm'};
+}
+function bgMode(){return prefs.bg||(matchMedia('(prefers-reduced-motion: reduce)').matches?'still':'on')}
+function updateBg(){if(!game||$('#play').hidden){LiveBg.set({mode:'off'});return}const t=viewN!=null?turns.find(x=>x.n===viewN):turns.at(-1);const b=bgFor(game,t);LiveBg.set({...b,look:game.world.look,mode:bgMode()})}
+
 /* ---------- server access ---------- */
 const KEY=(()=>{const u=new URL(location.href),k=u.searchParams.get('key');if(k){localStorage.setItem('sl:key',k);history.replaceState(null,'',location.pathname)}return localStorage.getItem('sl:key')||''})();
 async function api(path,opts={}){
@@ -391,7 +455,7 @@ function scene(look,seed){
 
 /* ---------- state ---------- */
 let pics={},painting=[],picError=null,narrs={},info={},worldErrors=[],worldsFolder='',worlds=[],ideas=[],games=[],game=null,turns=[],canUndo=false,busy=false,draftW=null,draftC=null,pickIdx=0,panelTab='char',lastErr=null,pendingAction=null;
-function show(v){for(const id of['home','setup','play'])$('#'+id).hidden=id!==v;window.scrollTo(0,0)}
+function show(v){for(const id of['home','setup','play'])$('#'+id).hidden=id!==v;window.scrollTo(0,0);if(typeof updateBg==='function')updateBg()}
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(t).toLocaleDateString()};
 function errBox(msg){modal(`<h2>Something went wrong</h2><p style="margin:0">${esc(msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-close>OK</button></div>`)}
 
@@ -639,7 +703,7 @@ let describing=null;
 let viewN=null,showAll=false,verView={},secretOpen={},abortCtl=null,regenerating=false;
 const PRESENT=30;
 // The scene picture sits to the left of the story text when there's room, and above it on a narrow screen.
-const sceneHTML=(pic,text)=>pic?`<div class="scene"><div class="sgrid"><div class="scol">${pic}</div><div class="narr">${text}</div></div></div>`:`<div class="narr">${text}</div>`;
+const sceneHTML=(pic,text)=>pic?`<div class="tscene"><div class="sgrid"><div class="scol">${pic}</div><div class="narr">${text}</div></div></div>`:`<div class="narr">${text}</div>`;
 function turnHTML(t){
   const latest=t===turns.at(-1),vs=t.versions||[],k=verView[t.n],v=k!=null&&vs[k]?vs[k]:null,src=v||t;
   const tools=[];
@@ -651,6 +715,7 @@ function turnHTML(t){
   ${prefs.storyteller&&secretOpen[t.n]&&!v?`<div class="secret">${esc(t.secret||'No secret info was kept for this turn.')}</div>`:''}${v?'':drawHTML(t)}`;
 }
 function renderFeed(){
+  queueMicrotask(updateBg);
   const w=game.world,s=game.st,N=turns.at(-1)?.n??0;
   const view=viewN!=null?turns.find(t=>t.n===viewN):null;
   $('#play').classList.toggle('viewing',!!view);
@@ -940,6 +1005,7 @@ $('#pMenu').onclick=()=>{
  ${info.models?`<div class="icard" style="padding:12px;display:grid;gap:8px"><b>Models</b><span class="small muted">A model for each job. Smaller models are faster; on ${onMac()?'a Mac with 8 GB of memory or an Intel chip':'a PC without a graphics card'}, 3B models such as llama3.2:3b and qwen2.5:3b work best.</span>
   ${[['model','Storyteller (writes the story and keeps the records)',false],['scanModel','Story scanning',true],['helperModel','Quick jobs (the rules check for each action)',true]].map(([k,l,same])=>`<div><label for="md_${k}">${l}</label><select id="md_${k}">${same?`<option value="" ${!info.models[k]?'selected':''}>Same as the storyteller</option>`:''}${[...new Set([...(info.models.installed||[]),info.models[k]].filter(Boolean))].map(n=>`<option value="${esc(n)}" ${n===info.models[k]?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`).join('')}
   <span class="small muted" id="mdS" role="status">${(info.models.installed||[]).length?'':'No models were found in Ollama. '}To add a model, run for example <code>ollama pull qwen2.5:3b</code> in ${onMac()?'Terminal':'PowerShell'}, then reopen this menu.</span></div>`:''}
+  <div><b>Live background</b><div class="row" style="margin-top:6px">${[['on','Moving'],['still','Still'],['off','Off']].map(([v,l])=>`<label class="switch"><input type="radio" name="bgMode" value="${v}" ${bgMode()===v?'checked':''}> ${l}</label>`).join('')}</div><p class="small muted" style="margin:4px 0 0">Rain, snow, stars, a city at night, firelight or fog behind the story, with colors that follow its mood. Kept for this device.</p></div>
   <div><label class="switch"><input type="checkbox" id="mStory" ${prefs.storyteller?'checked':''}> Storyteller mode</label><p class="small muted" style="margin:4px 0 0">Shows Edit text and Secret info on each turn.</p></div>
   <div><b>Saving</b><p class="small muted" style="margin:4px 0 0">Every turn is saved to disk the moment it finishes, and a full backup is kept every few turns.</p></div>
   <div class="row"><button class="btn" id="mSave">Save game</button><button class="btn" id="mBackups">Load a save</button><button class="btn" id="mOngoing">Ongoing games</button></div>
@@ -947,6 +1013,7 @@ $('#pMenu').onclick=()=>{
   <div class="row"><button class="btn" id="mRestart">Restart adventure</button><button class="btn" id="mDel">Delete story</button></div>
   <div class="row" style="justify-content:flex-end"><button class="btn pri" data-close>Done</button></div>`);
   $('#mBox').querySelectorAll('[name=imgMode]').forEach(r=>r.onchange=async()=>{try{await api('/api/settings',{method:'POST',body:{imageMode:r.value}});info.images.mode=r.value}catch(e){errBox(e.message)}});
+  $('#mBox').querySelectorAll('[name=bgMode]').forEach(r=>r.onchange=()=>{prefs.bg=r.value;savePrefs();updateBg()});
   $('#mUpCheck').onclick=async()=>{const b=$('#mUpCheck');b.disabled=true;$('#mUpSt').textContent='Checking…';try{const r=await api('/api/update/check',{method:'POST',body:{}});info.update=r.update;$('#mUpSt').textContent=r.update.available?`${ver(r.update.latest)} is out.`:r.update.error?'Couldn\'t check: '+r.update.error:'This is the newest version.';if(r.update.changes&&r.update.available)$('#mUpRes').textContent=r.update.changes.replace(/^## /gm,'').replace(/\*\*/g,'')}catch(err){$('#mUpSt').textContent=err.message}b.disabled=false};
   $('#mUpGo').onclick=()=>runUpdate($('#mUpGo'),$('#mUpRes'));
   $('#mPicTest').onclick=async()=>{const b=$('#mPicTest'),o=$('#mPicRes');b.disabled=true;o.innerHTML='<span class="status"><span class="spin"></span>Drawing a test picture. The first one after starting ComfyUI can take a minute or two while it loads the model…</span>';
