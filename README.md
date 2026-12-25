@@ -117,6 +117,20 @@ Each story keeps its own stats in its save, so changing them never touches the w
 - **Export story** saves one Markdown file with a `## Turn N` heading for each turn, in order. You can pick a range of turns and include each turn's secret info.
 - **Restart adventure** starts over with the same character (a backup is saved first; your notes and narrator settings stay).
 
+## Save to Notion (optional)
+
+**Save to Notion** in the menu puts a copy of a story in your own Notion account. It's free: a free Notion plan is enough. If you never connect it, Storyloom sends nothing to Notion and everything else works the same, without an account or internet.
+
+1. In the menu, press **Save to Notion**, and follow the link to Notion's access tokens page.
+2. Press **New token**, name it Storyloom, and give it the **Notion API** capability. On a free plan you need to be the workspace's owner, which you are in a workspace you made yourself.
+3. Copy the token, paste it into Storyloom and press **Connect**. This step has to be done on the computer that runs Storyloom; after that you can save from your phone too.
+
+- **What's saved:** the text of the whole story as a private page, without pictures. A very long story is split over several pages. Secret info is left out unless you tick it.
+- **Saving again** updates the same page and replaces what's on it, including anything you typed there. **Save as a new page** leaves the old one alone.
+- **The key** can read and change what you can in Notion, so treat it like a password. It's kept in `config.json`, in this computer's settings, so don't share that file. If your Storyloom folder syncs (OneDrive, for example), the key syncs with it.
+- **Expiry:** Notion's keys run out after a year at most. Make a new one and connect again; Storyloom remembers which pages it made.
+- **To stop:** press **Disconnect**, and delete the token in Notion. Pages already saved stay in Notion.
+
 ## Worlds and Add story (no rebuild needed)
 
 Every story world is a plain Markdown file in your vault, in `Storyloom/Worlds`. The first time Storyloom starts it puts the starter worlds there (The Drowned Names of Vael and the others) plus `_Template.md`.
@@ -130,6 +144,10 @@ Version 16 adds seven stories that start in the middle of things: the opening tu
 - **The Cartographer's Debt** (age-of-sail adventure): your father's last chart shows an island that isn't on any other map.
 - **Saltgrass Station** (weird western): a stranger walked in off the salt flats, and a dead telegraph line has a warning.
 - **The Lantern Bakery** (cozy fantasy, dice off): rekindle a star-lantern before the guild inspector arrives at dawn.
+
+Version 24 adds one more, also added once:
+
+- **Everything Must Go Down** (game-show dungeon comedy, RPG mode): the doors of a dead department store lock at midnight and the only exit is six floors down, on live television. Beat each Floor Manager, take the brass key and ride the lift. The game tracks your floor, level, XP, applause, store credit and the minutes to closing.
 
 To add a new story, pick one of these:
 
@@ -177,8 +195,8 @@ With **Keep the story going** (on by default when you start a story), reaching y
 
 Worlds can have three extra sections, written in the world file (the template in Add story shows each one):
 
-- **Tracked**: values the game keeps, like gold, reputation, supplies or a quest stage. Each has a starting value, can be shown or hidden, and numbers can have a range. The storyteller updates them each turn, following each value's update rule; changes show under the turn and the values show in the side panel (hidden ones only in Storyteller mode).
-- **Triggers**: things that happen when conditions are met. A trigger can wait for a turn number, the start of the story, a situation the storyteller judges ("the player enters the mill"), a tracked value ("Gold at least 50"), a chance roll, the character you play, or other triggers having fired (or not). When it fires it can show a message, guide the next passage, add a hidden truth, change the objective, change tracked values (including dice, like "Gold - 1d6"), raise or lower a skill, offer choices, or end the story. Each fires once unless it says "Repeat: yes".
+- **Tracked**: values the game keeps, like gold, reputation, supplies or a quest stage. Each has a starting value, can be shown or hidden, and numbers can have a range. The storyteller updates them each turn, following each value's update rule; changes show under the turn and the values show in the side panel (hidden ones only in Storyteller mode). Mark a value `locked` and only triggers can change it.
+- **Triggers**: things that happen when conditions are met. A trigger can wait for a turn number, the start of the story, a situation the storyteller judges ("the player enters the mill"), a tracked value ("Gold at least 50"), a chance roll, the character you play, or other triggers having fired (or not). When it fires it can show a message, guide the next passage, add a hidden truth, change the objective, change tracked values (including dice, like "Gold - 1d6"), raise or lower a skill, offer choices, or end the story. Each fires once unless it says "Repeat: yes". They can also react to every turn (`every turn`) or to a roll (`roll succeeds`, `roll fails`, `roll critical`, `roll fumble`, or `roll free` in Story mode), to something you carry (`carrying: silver key`) or to where you are (`place: mill`).
 - **Lore**: entries with keywords. The storyteller reads an entry only when one of its keywords comes up, so a world can hold a lot of background without slowing every turn.
 
 ## Playing on a Mac and a PC
@@ -198,7 +216,7 @@ Directions have no word limit, and line breaks are kept, so you can write out a 
 You can act, steer the story, or both in the same turn.
 
 - **Do:** type what your character does in the action box, as usual. Risky actions get a skill roll.
-- **Direct the story:** press **Direct the story** above the action box and write what should happen next, out of character, for example "a storm hits and the bridge collapses". The storyteller makes it happen with no roll. Leave the action box empty to only direct, or fill in both.
+- **Direct the story:** press **Direct the story** above the action box and write what should happen next, out of character, for example "a storm hits and the bridge collapses". The storyteller makes it happen with no roll. Leave the action box empty to only direct, fill in both, or write a direction and pick a suggested action. Hiding the box keeps what you wrote for your next turn.
 - **Standing directions:** tick "Keep this as a standing direction" and the storyteller follows it every turn until you remove it, for example "the innkeeper is secretly a spy". They're listed in the Memory panel, where you can add or remove them, and on the story's Home note in Obsidian.
 - Directions show in the story as dashed bubbles, are marked in the event log, and are written into the session log in your vault as "Player direction".
 
@@ -208,7 +226,8 @@ Storyloom can draw a picture of the scene and show it beside the passage, on the
 
 - **Setting up:** it needs an Apple chip and at least 16 GB of memory. Run `setup.command` and say yes at the pictures step. It opens ComfyUI's download page, says what to do there, and finds the app once it's running.
 - **When pictures are made:** in the app menu, under Scene pictures, pick **Off**, **Big moments** (the opening, key events and the ending) or **Every turn**. Any turn without a picture has a **Draw this scene** button.
-- **Describe the picture:** under every picture, and next to Draw this scene, **Describe the picture** lets you write what the picture should show in your own words and redraw it. It starts with the story's own description of the moment, so you can just fix what's wrong. You can also say how your character looks; Storyloom keeps that for the rest of the story's pictures. **Use the story's description** goes back to the automatic one.
+- **Describe the picture:** under every picture, and next to Draw this scene, **Describe the picture** lets you write what the scene shows in your own words. It starts with the story's own description of the moment, so you can fix what's wrong or add to it. You can also say how your character looks; Storyloom keeps that for the rest of the story's pictures. **Use the story's description** goes back to the automatic one.
+- **Steering the story with it:** with **Use my changes in the story** ticked, what you write becomes true and the storyteller builds the next turn on it. Add a cloaked stranger by the door and the stranger is there. **Save without drawing** changes only the story. It works with pictures off too, as **Describe the scene** under each turn. Untick it to change only the drawing.
 - **What's in this picture?** gives a short written description of a picture that's already drawn, and says what doesn't match the scene. It needs an Ollama model that can look at pictures. Storyloom uses one you already have (gemma3, llava, qwen2.5vl and the like), or the one named in `ai.visionModel` in config.json. If you have none, it tells you; `ollama pull gemma3:4b` adds a small one (about 3 GB). **Drawn from** under a picture shows exactly what was sent to the image app.
 - **Pictures that match the story:** the storyteller now writes each picture's description using how the hero and the other people in the scene look, from your character's description (or the look you set in Describe the picture) and the story's notes on each person.
 - **Where they go:** each picture is saved in the story's `Pictures` folder in your vault and shown in that day's session log in Obsidian.
@@ -282,6 +301,7 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 - `lib/store.js`: saving, backups, recovery and live file watching
 - `lib/ai.js`: Ollama, Claude and demo storytellers
 - `lib/images.js`: scene pictures from ComfyUI or Automatic1111 / Forge
+- `lib/notion.js`: the optional Save to Notion
 - `lib/worldfiles.js`: reads and writes the world files
 - `lib/scan.js`: scans a story and builds a world from it
 - `lib/scanjob.js`: whole-story scans in the background, with saved progress
