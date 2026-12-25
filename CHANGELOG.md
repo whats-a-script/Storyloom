@@ -2,6 +2,15 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v28
+- **No more repeating:** the storyteller could get stuck and write the same sentences and paragraphs over and over. Storyloom now turns on Ollama's guard against repeats, takes out the ones that still get through while the text is written, and stops the storyteller when it goes round in circles. Short lines, what people say and lines you asked for can still come back.
+- Stories that already have repeats in them recover: the storyteller no longer reads those repeats back when it writes the next turn. The long-term summary, which it reads every turn, now sticks to facts, so stock lines don't live on there either. Your saved turns are not changed.
+
+## v27
+- **Change the picture:** a clear button under every picture, and another right under its description. Edit the text, press it, and ComfyUI draws a new picture.
+- **Bigger pictures:** click a picture to see it full size, and click again to zoom in.
+- Storyloom now looks for ComfyUI when you ask for a picture, even if pictures weren't set up before.
+
 ## v26
 - **Steer the story with the picture:** what you write in Describe the picture now goes to the storyteller too. It becomes true, and the next turn is built on it. Untick "Use my changes in the story" to change only the drawing. With pictures off, use Describe the scene under a turn.
 - **Direct the story is followed more closely:** the storyteller is told to make every part of your direction happen and keep it true, brings up its notes on anyone you name in it, and keeps past directions in its long-term summary.
