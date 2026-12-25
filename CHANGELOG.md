@@ -2,6 +2,12 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v26
+- **Steer the story with the picture:** what you write in Describe the picture now goes to the storyteller too. It becomes true, and the next turn is built on it. Untick "Use my changes in the story" to change only the drawing. With pictures off, use Describe the scene under a turn.
+- **Direct the story is followed more closely:** the storyteller is told to make every part of your direction happen and keep it true, brings up its notes on anyone you name in it, and keeps past directions in its long-term summary.
+- Fixed: a direction you had typed was ignored when you picked a suggested action or hid the direction box.
+- Fixed: a picture description you wrote was lost when you regenerated the turn and then went back to the earlier version.
+
 ## v25
 - **Save to Notion:** optional, in the menu next to Export story. Connect your own Notion account (the free plan is enough) and Storyloom puts a copy of the story there; saving again updates the same page. Without it, nothing changes and nothing is sent.
 
