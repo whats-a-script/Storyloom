@@ -68,7 +68,7 @@ Other settings under `"ai"`:
 - `numThread`: how many processor cores the model uses (`null` lets Ollama decide; setup sets it on Intel Macs).
 - `keepAlive`: how long the model stays loaded between turns (`"30m"`), so turns stay fast.
 - `scanNumCtx` (4096) and `scanStepSeconds` (150): the context and the time limit for each step of a story scan (at least 300 when the model runs on the processor).
-- `repeatPenalty` (1.1) and `repeatWindow` (1024): how strongly Ollama avoids words it has just used, and how far back it looks. If the story still repeats itself, try 1.15. Much higher makes the writing odd. Not in config.json until you add them.
+- `repeatPenalty` (1.1) and `repeatWindow` (1024): how strongly Ollama avoids words it has just used, and how many tokens back it looks. Ollama itself leaves this off, so Storyloom turns it on. If the story still repeats itself, try 1.15. Much higher makes the writing odd. Not in config.json until you add them.
 - `jsonMaxTokens` and `storyMaxTokens`: caps on how much the model writes per step, so a step can never run on forever.
 - `scanBackend`: set to `"claude"` to scan stories with Claude instead (much faster on an Intel Mac; it needs the Claude option below and sends the story to Anthropic).
 
