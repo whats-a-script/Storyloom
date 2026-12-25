@@ -2,6 +2,9 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v23
+- **Hermes 3 is the storyteller:** new installs use `hermes3` in Ollama, and setup suggests it. Your current model stays until you switch: run `ollama pull hermes3`, then pick it under Models in the menu, or run setup again.
+
 ## v22
 - **Live background:** rain, a storm, snow, stars, a city at night, firelight, fog or shifting colors behind the story, picked from what's happening, with colors that follow the mood. Moving, Still or Off in the menu.
 - Fixed: a turn's picture and text could overlap since v17.
