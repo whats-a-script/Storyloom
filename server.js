@@ -11,7 +11,7 @@ import { TEMPLATE } from './lib/worldfiles.js';
 import { scanStory } from './lib/scan.js';
 import { ScanJobs } from './lib/scanjob.js';
 import { createImages, picFile, picRe, MODES } from './lib/images.js';
-import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens, rollsOn } from './lib/engine.js';
+import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens, rollsOn, steerOf } from './lib/engine.js';
 import { findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
 import { Store, unTurn } from './lib/store.js';
@@ -148,7 +148,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     else text = (await ai.stream(narratePrompt(g, e.turns, action, ev, cfg.memory, direct), t => out({ type: 'text', text: t }), ac.signal, { maxTokens: storyTokens(g, cfg.ai) })).trim();
     if (!text) throw new Error('The storyteller returned nothing. Try again.');
     out({ type: 'status', text: 'Updating memory…' });
-    let j = null; try { j = await ai.json(statePrompt(g, action, ev, text, direct), ac.signal); } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
+    let j = null; try { j = await ai.json(statePrompt(g, action, ev, text, direct, steerOf(e.turns)), ac.signal); } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
     if (ac.signal.aborted) throw stopped();
     const turn = { n, action: action || null, direct: direct || null, keep: !!(direct && keep), ev, text, ch: null, at: Date.now(), ...(resume ? { resumed: true } : {}) };
     turn.ch = applyState(g, j, n, text, ev); g.st.turn = n;
@@ -180,7 +180,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
   }
 }
 // An earlier version of a turn, kept when you regenerate. Its game state stays in the states folder.
-const versionOf = t => ({ action: t.action, direct: t.direct, keep: t.keep, ev: t.ev, text: t.text, ch: t.ch, secret: t.secret, pic: t.pic, bg: t.bg, at: t.at, edits: t.edits });
+const versionOf = t => ({ action: t.action, direct: t.direct, keep: t.keep, ev: t.ev, text: t.text, ch: t.ch, secret: t.secret, pic: t.pic, picOwn: t.picOwn, picSteer: t.picSteer, bg: t.bg, at: t.at, edits: t.edits });
 
 // Put an earlier version of the latest turn back, keeping edits made since.
 function useVersion(e, k) {
@@ -471,12 +471,14 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, max-age=86400' }); return fs.createReadStream(abs).pipe(res);
       }
       if (p[2] === 'picture' && M === 'POST') {
-        if (!images.enabled) return fail(res, 400, `Pictures need an image generator such as ComfyUI. Run ${W.setup} again and say yes to pictures, or see the README.`);
-        const b = await body(req), n = +b.n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
+        const b = await body(req), draw = b.draw !== false, n = +b.n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
+        if (draw && !images.enabled) return fail(res, 400, `Pictures need an image generator such as ComfyUI. Run ${W.setup} again and say yes to pictures, or see the README.`);
         // The player's own description of what to draw ('' goes back to the story's own), and their character's look.
-        if (typeof b.prompt === 'string') store.setTurnPic(e, n, { picOwn: b.prompt.replace(/\s+/g, ' ').trim().slice(0, 800) || null });
+        // With steer, the description is also true in the story and shapes the next passage; draw: false only saves it.
+        if (typeof b.prompt === 'string') { const own = b.prompt.replace(/\s+/g, ' ').trim().slice(0, 800) || null; store.setTurnPic(e, n, { picOwn: own, picSteer: own && b.steer === true ? true : null }); store.writeNotes(e); }
         if (typeof b.look === 'string') { e.meta.st.look = b.look.replace(/\s+/g, ' ').trim().slice(0, 300); store.commitMem(e); }
-        paint(e, t); return send(res, 200, pub(e));
+        if (draw) paint(e, t);
+        return send(res, 200, pub(e));
       }
       if (p[2] === 'describe' && M === 'POST') {
         const n = +(await body(req)).n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
