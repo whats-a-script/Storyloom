@@ -2,6 +2,10 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v28
+- **No more repeating:** the storyteller could get stuck and write the same sentences and paragraphs over and over. Storyloom now takes out repeats as the text is written, stops the storyteller when it starts going round in circles, and asks for something new in every paragraph.
+- Stories that already have repeats in them recover: the storyteller no longer reads those repeats back when it writes the next turn. Your saved turns are not changed.
+
 ## v27
 - **Change the picture:** a clear button under every picture, and another right under its description. Edit the text, press it, and ComfyUI draws a new picture.
 - **Bigger pictures:** click a picture to see it full size, and click again to zoom in.
