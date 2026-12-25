@@ -59,7 +59,7 @@ function makeScanAI() { return cfg.ai.scanBackend && cfg.ai.scanBackend !== (cfg
 // A model per job: the storyteller writes the story and keeps the records, scanning
 // reads stories, and quick jobs (the rules check) can use a tiny model.
 const modelInfo = async () => ({ model: cfg.ai.model, scanModel: cfg.ai.scanModel || '', helperModel: cfg.ai.helperModel || '', installed: ai.models ? await ai.models() : [] });
-const SMALL = ['qwen2.5:1.5b', 'qwen2.5:3b', 'llama3.2:3b', 'gemma3:4b', 'phi3.5', 'gemma2:2b', 'llama3.2:1b'];
+const SMALL = ['qwen2.5:1.5b', 'qwen2.5:3b', 'llama3.2:3b', 'hermes3:3b', 'gemma3:4b', 'phi3.5', 'gemma2:2b', 'llama3.2:1b'];
 async function smallModel() {
   if (!scanAI.models || cfg.ai.scanModel) return '';
   const have = (await scanAI.models()).map(n => n.replace(/:latest$/, ''));

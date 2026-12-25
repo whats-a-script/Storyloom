@@ -29,9 +29,9 @@ The `-ExecutionPolicy Bypass` part lets this one script run without changing you
 1. **Install Node.js** (the LTS installer, default options).
 2. **Install Ollama**, then open PowerShell and download a model:
    ```
-   ollama pull llama3.1:8b
+   ollama pull hermes3
    ```
-   See "Picking a model" below for bigger models if your GPU has more memory.
+   See "Picking a model" below for other sizes.
 3. **Unzip this folder** somewhere you'll keep it, for example `C:\Storyloom`.
 4. **Double-click `start.bat` once.** It creates `config.json` and starts the game, using a `vault` folder inside the Storyloom folder because it doesn't know your vault yet. Close the window.
 5. **Open `config.json` in Notepad** and set `vaultPath` to your vault folder. Use double backslashes, like this:
@@ -57,20 +57,20 @@ You don't need to run setup again for a new version. In the app menu, under **Pr
 
 ## Picking a model
 
-Ollama loads as much of the model as fits into your GPU's memory (VRAM) and runs the rest from system RAM, which is slower. Roughly:
+The storyteller is **Hermes 3** by Nous Research, which is tuned for roleplay and long conversations. Ollama loads as much of the model as fits into your GPU's memory (VRAM) and runs the rest from system RAM, which is slower. Roughly:
 
 | GPU memory | Model to try | Command |
 |---|---|---|
-| 6 to 8 GB | Llama 3.1 8B | `ollama pull llama3.1:8b` |
-| 12 GB | Mistral Nemo 12B | `ollama pull mistral-nemo` |
-| 16 GB | Qwen 2.5 14B | `ollama pull qwen2.5:14b` |
-| 24 GB | Gemma 2 27B or Qwen 2.5 32B | `ollama pull gemma2:27b` |
+| 6 GB or more | Hermes 3 8B (about 5 GB) | `ollama pull hermes3` |
+| 48 GB or more | Hermes 3 70B (about 40 GB) | `ollama pull hermes3:70b` |
+
+There's no Hermes 3 size between those two. On a 12 to 24 GB card you can also try a bigger model from another family, such as `mistral-nemo` (12 GB), `qwen2.5:14b` (16 GB) or `gemma2:27b` (24 GB), and pick it in the app menu.
 
 **No graphics card?** Many laptops (a ThinkPad T14s, for example) only have graphics built into the processor, which Ollama can't use, so the model runs on the processor. There, small models are the way to go, and setup picks them for you:
 
 | Job | Model | Command |
 |---|---|---|
-| Storyteller | Llama 3.2 3B | `ollama pull llama3.2:3b` |
+| Storyteller | Hermes 3 3B | `ollama pull hermes3:3b` |
 | Story scanning | Qwen 2.5 1.5B (or 3B for a closer read) | `ollama pull qwen2.5:1.5b` |
 | Quick jobs | Llama 3.2 1B | `ollama pull llama3.2:1b` |
 
