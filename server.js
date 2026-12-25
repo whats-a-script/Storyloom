@@ -12,6 +12,7 @@ import { scanStory } from './lib/scan.js';
 import { ScanJobs } from './lib/scanjob.js';
 import { createImages, picFile, picRe, MODES } from './lib/images.js';
 import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens, rollsOn, steerOf } from './lib/engine.js';
+import { writeFresh } from './lib/repeat.js';
 import { findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
 import { Store, unTurn } from './lib/store.js';
@@ -145,7 +146,10 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     const resume = !action && !direct && !e.turns.length && g.world.resumeText;
     let text;
     if (resume) { text = g.world.resumeText; out({ type: 'text', text }); }
-    else text = (await ai.stream(narratePrompt(g, e.turns, action, ev, cfg.memory, direct), t => out({ type: 'text', text: t }), ac.signal, { maxTokens: storyTokens(g, cfg.ai) })).trim();
+    else {
+      const prompt = narratePrompt(g, e.turns, action, ev, cfg.memory, direct), maxTokens = storyTokens(g, cfg.ai);
+      text = (await writeFresh(onText => ai.stream(prompt, onText, ac.signal, { maxTokens }), e.turns.slice(-6).map(t => t.text), t => out({ type: 'text', text: t }))).trim();
+    }
     if (!text) throw new Error('The storyteller returned nothing. Try again.');
     out({ type: 'status', text: 'Updating memory…' });
     let j = null; try { j = await ai.json(statePrompt(g, action, ev, text, direct, steerOf(e.turns)), ac.signal); } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
