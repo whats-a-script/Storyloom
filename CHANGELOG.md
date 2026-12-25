@@ -2,6 +2,21 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v26
+- **Steer the story with the picture:** what you write in Describe the picture now goes to the storyteller too. It becomes true, and the next turn is built on it. Untick "Use my changes in the story" to change only the drawing. With pictures off, use Describe the scene under a turn.
+- **Direct the story is followed more closely:** the storyteller is told to make every part of your direction happen and keep it true, brings up its notes on anyone you name in it, and keeps past directions in its long-term summary.
+- Fixed: a direction you had typed was ignored when you picked a suggested action or hid the direction box.
+- Fixed: a picture description you wrote was lost when you regenerated the turn and then went back to the earlier version.
+
+## v25
+- **Save to Notion:** optional, in the menu next to Export story. Connect your own Notion account (the free plan is enough) and Storyloom puts a copy of the story there; saving again updates the same page. Without it, nothing changes and nothing is sent.
+
+## v24
+- **New world, Everything Must Go Down:** a dark comedy dungeon crawl on live television. You're locked in a department store that goes six floors down, with levels, loot with a catch, staff badges, sponsors, an audience to win over and a loyal shopping trolley. It's added to your worlds the next time Storyloom starts.
+- **World files:** a tracked value can be `locked` so only triggers change it, and triggers can react to `every turn` and to a roll (`roll succeeds`, `fails`, `critical`, `fumble`, or `free` in Story mode), to what you carry (`carrying: silver key`) and to where you are (`place: mill`). `Take:` removes an item.
+- Fixed: small models could set off the wrong trigger by answering true or false for each situation.
+- Fixed: when a world sets the next goal itself, the storyteller no longer replaces it with one it made up.
+
 ## v23
 - **Hermes 3 is the storyteller:** new installs use `hermes3` in Ollama, and setup suggests it. Your current model stays until you switch: run `ollama pull hermes3`, then pick it under Models in the menu, or run setup again.
 

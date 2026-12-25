@@ -32,7 +32,7 @@ button{cursor:pointer}
 .icon{width:44px;height:44px;border-radius:12px;border:0;background:transparent;display:grid;place-items:center;flex:none}
 .icon svg{width:22px;height:22px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
-input[type=text],textarea,select{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
+input[type=text],input[type=password],textarea,select{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
 textarea{resize:vertical;line-height:1.45}
 label{font-weight:700;font-size:14px;display:block;margin:0 0 6px}
 .muted{color:var(--muted)}
@@ -694,9 +694,11 @@ function changesHTML(ch){
 const dirHTML=(d,k)=>d?`<div class="you dir" style="white-space:pre-wrap"><b>Direction${k?' (standing)':''}:</b> ${esc(d)}</div>`:'';
 const picSrc=t=>`/api/games/${encodeURIComponent(game.id)}/pictures/${encodeURIComponent(pics[t.n])}?v=${t.picAt||0}${KEY?'&key='+encodeURIComponent(KEY):''}`;
 const picHTML=t=>pics[t.n]&&!painting.includes(t.n)?`<img class="pic" src="${picSrc(t)}" alt="${esc(t.picDesc?t.picDesc.split('\n')[0]:'Scene picture for turn '+t.n)}" loading="lazy">${picTools(t)}`:painting.includes(t.n)?`<div class="picwait" role="status"><span class="spin"></span><span>Painting the scene…</span></div>`:'';
-// Under a picture: write your own description and redraw, or have the AI say what the picture shows.
-const picTools=t=>`<div class="pictools"><button class="drawb" data-picedit="${t.n}">Describe the picture</button><button class="drawb" data-picdesc="${t.n}" ${describing===t.n?'disabled':''}>${describing===t.n?'Looking…':'What\'s in this picture?'}</button></div>${t.picDesc?`<p class="small picdesc">${esc(t.picDesc).replace(/\n/g,'<br>')}</p>`:''}${t.picUsed?`<details class="small muted"><summary>Drawn from</summary>${t.picOwn?'Your description: ':''}${esc(t.picUsed)}</details>`:''}`;
-const drawHTML=t=>info.images?.enabled&&!pics[t.n]&&!painting.includes(t.n)?`<div class="pictools"><button class="drawb" data-draw="${t.n}">Draw this scene</button><button class="drawb" data-picedit="${t.n}">Describe the picture</button></div>`:'';
+// Under a picture: write your own description for the story and the drawing, or have the AI say what the picture shows.
+const picTools=t=>`<div class="pictools"><button class="drawb" data-picedit="${t.n}">Describe the picture</button><button class="drawb" data-picdesc="${t.n}" ${describing===t.n?'disabled':''}>${describing===t.n?'Looking…':'What\'s in this picture?'}</button></div>${t.picDesc?`<p class="small picdesc">${esc(t.picDesc).replace(/\n/g,'<br>')}</p>`:''}${t.picUsed?`<details class="small muted"><summary>Drawn from</summary>${t.picOwn&&t.picUsed.startsWith(t.picOwn.replace(/[.\s]+$/,''))?'Your description: ':''}${esc(t.picUsed)}</details>`:''}`;
+const drawHTML=t=>pics[t.n]||painting.includes(t.n)?'':`<div class="pictools">${info.images?.enabled?`<button class="drawb" data-draw="${t.n}">Draw this scene</button>`:''}<button class="drawb" data-picedit="${t.n}">${info.images?.enabled?'Describe the picture':'Describe the scene'}</button></div>`;
+// A description the player wrote that the storyteller follows.
+const steerHTML=t=>t.picSteer&&t.picOwn?`<div class="you dir"><b>${t===turns.at(-1)?'Steers the next turn':'Your scene'}:</b> ${esc(t.picOwn)}</div>`:'';
 let describing=null;
 let viewN=null,showAll=false,verView={},secretOpen={},abortCtl=null,regenerating=false;
 const PRESENT=30;
@@ -710,7 +712,7 @@ function turnHTML(t){
   return `<div class="thead"><b>Turn ${t.n}</b>${t.edits?.length?'<span class="small muted">edited</span>':''}<span class="ttools">${tools.join('')}</span></div>
   ${v?`<div class="small muted">An earlier version of this turn. <button class="btn sm" data-use="${k}">Use this version</button></div>`:''}
   ${t.resumed&&!v?'<div class="small muted" style="margin-bottom:6px">Where your story stopped, word for word. Play goes on from here.</div>':''}${dirHTML(src.direct,src.keep)}${src.action?`<div class="you">${esc(src.action)}</div>`:''}${checkHTML(src.ev)}${sceneHTML(v?'':picHTML(t),paras(src.text))}${changesHTML(src.ch)}
-  ${prefs.storyteller&&secretOpen[t.n]&&!v?`<div class="secret">${esc(t.secret||'No secret info was kept for this turn.')}</div>`:''}${v?'':drawHTML(t)}`;
+  ${prefs.storyteller&&secretOpen[t.n]&&!v?`<div class="secret">${esc(t.secret||'No secret info was kept for this turn.')}</div>`:''}${v?'':steerHTML(t)+drawHTML(t)}`;
 }
 function renderFeed(){
   queueMicrotask(updateBg);
@@ -757,11 +759,14 @@ $('#hSkip').onclick=()=>{const first=turns[0]?.n??0,N=turns.at(-1)?.n??0;
   const go=()=>{const n=Math.round(+$('#skN').value);if(!Number.isFinite(n)||n<first||n>N){$('#skS').textContent=`Pick a number from ${first} to ${N}.`;return}closeModal();goTurn(n)};
   $('#skGo').onclick=go;$('#skN').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}})};
 $('#hBranch').onclick=()=>{const n=viewN;confirmBox(`Load a new game from turn ${n}?`,`This starts a second playthrough that continues from turn ${n}. The story you're in now stays exactly as it is, and you can go back to it from the home screen.`,'Load game',async()=>{try{const r=await api(`/api/games/${encodeURIComponent(game.id)}/branch`,{method:'POST',body:{n}});viewN=null;showAll=false;verView={};take(r);enterPlay()}catch(e){errBox(e.message)}})};
-$('#sugg').onclick=e=>{const b=e.target.closest('button');if(b&&!busy)runTurn(b.textContent)};
-$('#form').onsubmit=e=>{e.preventDefault();if(busy)return;const a=$('#act').value.trim(),d=$('#dirBox').hidden?'':$('#dir').value.trim(),k=!!d&&$('#dirKeep').checked;
-  if(!a&&!d){$('#act').focus();return}
-  $('#act').value='';fit();if(d){$('#dir').value='';$('#dirKeep').checked=false;setDir(false)}runTurn(a||null,d||null,k)};
-function setDir(on){$('#dirBox').hidden=!on;$('#dirTog').setAttribute('aria-expanded',on);$('#dirTog').textContent=on?'Hide direction':'Direct the story';$('#act').placeholder=game?.st.ended?'The story has ended':on?'What do you do? (optional)':'What do you do?';if(on)$('#dir').focus()}
+$('#sugg').onclick=e=>{const b=e.target.closest('button');if(b&&!busy)sendTurn(b.textContent)};
+$('#form').onsubmit=e=>{e.preventDefault();if(busy)return;const a=$('#act').value.trim();
+  if(!a&&!$('#dir').value.trim()){$('#act').focus();return}
+  $('#act').value='';fit();sendTurn(a)};
+// A written direction goes with the turn whether the action is typed or picked, and whether its box is open or not.
+function sendTurn(a){const d=$('#dir').value.trim(),k=!!d&&$('#dirKeep').checked;
+  if(d){$('#dir').value='';$('#dirKeep').checked=false;setDir(false)}runTurn(a||null,d||null,k)}
+function setDir(on){$('#dirBox').hidden=!on;$('#dirTog').setAttribute('aria-expanded',on);$('#dirTog').textContent=on?'Hide direction':$('#dir').value.trim()?'Direct the story (written, goes with your next turn)':'Direct the story';$('#act').placeholder=game?.st.ended?'The story has ended':on?'What do you do? (optional)':'What do you do?';if(on)$('#dir').focus()}
 $('#dirTog').onclick=()=>setDir($('#dirBox').hidden);
 $('#dir').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#form').requestSubmit()}});
 $('#act').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#form').requestSubmit()}});
@@ -947,19 +952,26 @@ function statsBox(){
     try{take(await api(`/api/games/${encodeURIComponent(game.id)}/memory`,{method:'POST',body:{op:'stats',rolls:$('#mBox').querySelector('[name=stMode]:checked').value==='rpg',die:$('#stDie').value,health:$('#stHealth').checked,hp:$('#stHealth').checked?$('#stHp').value:null,skills,tracked}}));closeModal();renderFeed();renderPanel()}
     catch(err){$('#stS').textContent=err.message;$('#stSave').disabled=false}};
 }
-// Describe the picture: say what to draw for this turn, in your own words, and how your character looks.
+// Describe the picture: say what the scene shows, in your own words. It can steer the story, the drawing, or both.
 function picBox(n){
   const t=turns.find(x=>x.n===n);if(!t)return;
-  modal(`<h2>Describe the picture</h2><p class="small muted" style="margin:0">Write what the picture for turn ${n} should show: who is there and what they look like, the place, the light, what is happening. Leave out names, because the picture app doesn't know who anyone is.</p>
-  <div><label for="pbText">What to draw</label><textarea id="pbText" rows="5" maxlength="800">${esc(t.picOwn||t.pic||'')}</textarea></div>
+  const can=!!info.images?.enabled,last=n===turns.at(-1)?.n;
+  modal(`<h2>${can?'Describe the picture':'Describe the scene'}</h2><p class="small muted" style="margin:0">Write what the scene in turn ${n} shows: who is there and what they look like, the place, the light, what is happening.${t.pic?' The text starts as the story\'s own description, so change or add whatever you like.':''}</p>
+  <div><label for="pbText">What it shows</label><textarea id="pbText" rows="6" maxlength="800">${esc(t.picOwn||t.pic||'')}</textarea></div>
+  <label class="radio"><input type="checkbox" id="pbSteer" style="flex:none" ${t.picOwn&&!t.picSteer?'':'checked'}><span><b>Use my changes in the story</b><br><span class="small muted">${last?'What you write becomes true, and the storyteller builds the next turn on it.':'What you write becomes true. This is an earlier turn, so it only adds background while that turn is still recent. To steer what happens next, describe the latest turn.'}</span></span></label>
   <div><label for="pbLook">How ${esc(game.char.name)} looks <span class="small muted">(kept for this story's pictures)</span></label><input type="text" id="pbLook" maxlength="300" placeholder="For example: tall woman in her thirties, short gray hair, long green coat" value="${esc(game.st.look||'')}"></div>
-  ${t.pic?'<p class="small muted" style="margin:0">The text starts as the story\'s own description of this moment. Change anything that\'s wrong.</p>':''}
+  <p class="small muted" style="margin:0">${can?'For the drawing, describe people by their looks, because the picture app doesn\'t know names.':'Pictures are off, so this only goes to the storyteller. To draw scenes too, set up ComfyUI and press Test pictures in the menu.'}</p>
   <span class="small muted" id="pbS" role="status"></span>
-  <div class="row" style="justify-content:flex-end;flex-wrap:wrap">${t.picOwn?'<button class="btn" id="pbAuto">Use the story\'s description</button>':''}<button class="btn" data-close>Cancel</button><button class="btn pri" id="pbGo">${pics[n]?'Redraw':'Draw it'}</button></div>`);
-  const go=async prompt=>{const own=prompt.trim()===String(t.pic||'').trim()?'':prompt;$('#pbGo').disabled=true;try{take(await api(`/api/games/${encodeURIComponent(game.id)}/picture`,{method:'POST',body:{n,prompt:own,look:$('#pbLook').value}}));closeModal();renderFeed()}catch(err){$('#pbS').textContent=err.message;$('#pbGo').disabled=false}};
-  $('#pbGo').onclick=()=>{const v=$('#pbText').value.trim();if(!v){$('#pbS').textContent='Write what the picture should show first.';return}go(v)};
-  if($('#pbAuto'))$('#pbAuto').onclick=()=>go('');
-  if(!info.images?.enabled){$('#pbGo').disabled=true;$('#pbS').textContent='Pictures are off. Set up ComfyUI and press Test pictures in the menu first.'}
+  <div class="row" style="justify-content:flex-end;flex-wrap:wrap">${t.picOwn?'<button class="btn" id="pbAuto">Use the story\'s description</button>':''}<button class="btn" data-close>Cancel</button><button class="btn ${can?'':'pri'}" id="pbSave">${can?'Save without drawing':'Save'}</button>${can?`<button class="btn pri" id="pbGo">${pics[n]?'Save and redraw':'Save and draw'}</button>`:''}</div>`);
+  const btns=['#pbGo','#pbSave','#pbAuto'].map(x=>$(x)).filter(Boolean),lock=v=>btns.forEach(b=>b.disabled=v);
+  const go=async(prompt,draw)=>{
+    if(busy){$('#pbS').textContent='The storyteller is still writing. Save this when the turn is done.';return}
+    const own=prompt.trim()===String(t.pic||'').trim()?'':prompt;lock(true);
+    try{take(await api(`/api/games/${encodeURIComponent(game.id)}/picture`,{method:'POST',body:{n,prompt:own,steer:$('#pbSteer').checked,draw,look:$('#pbLook').value}}));closeModal();renderFeed()}catch(err){$('#pbS').textContent=err.message;lock(false)}};
+  const save=draw=>{const v=$('#pbText').value.trim();if(!v){$('#pbS').textContent='Write what the scene shows first.';return}go(v,draw)};
+  $('#pbSave').onclick=()=>save(false);
+  if($('#pbGo'))$('#pbGo').onclick=()=>save(true);
+  if($('#pbAuto'))$('#pbAuto').onclick=()=>go('',can&&!!pics[n]);
 }
 function narratorBox(){
   const n=game.st.narrator||{style:game.world.narrator||'world',person:game.world.narration||'second',custom:''};
@@ -1007,7 +1019,7 @@ $('#pMenu').onclick=()=>{
   <div><label class="switch"><input type="checkbox" id="mStory" ${prefs.storyteller?'checked':''}> Storyteller mode</label><p class="small muted" style="margin:4px 0 0">Shows Edit text and Secret info on each turn.</p></div>
   <div><b>Saving</b><p class="small muted" style="margin:4px 0 0">Every turn is saved to disk the moment it finishes, and a full backup is kept every few turns.</p></div>
   <div class="row"><button class="btn" id="mSave">Save game</button><button class="btn" id="mBackups">Load a save</button><button class="btn" id="mOngoing">Ongoing games</button></div>
-  <div class="row"><button class="btn" id="mExport">Export story</button><button class="btn" id="mNotes">Notes</button><button class="btn" id="mNar">Narrator settings</button><a class="btn" href="${esc(obsLink('Home.md'))}">Open in Obsidian</a></div>
+  <div class="row"><button class="btn" id="mExport">Export story</button><button class="btn" id="mNotion">Save to Notion</button><button class="btn" id="mNotes">Notes</button><button class="btn" id="mNar">Narrator settings</button><a class="btn" href="${esc(obsLink('Home.md'))}">Open in Obsidian</a></div>
   <div class="row"><button class="btn" id="mRestart">Restart adventure</button><button class="btn" id="mDel">Delete story</button></div>
   <div class="row" style="justify-content:flex-end"><button class="btn pri" data-close>Done</button></div>`);
   $('#mBox').querySelectorAll('[name=imgMode]').forEach(r=>r.onchange=async()=>{try{await api('/api/settings',{method:'POST',body:{imageMode:r.value}});info.images.mode=r.value}catch(e){errBox(e.message)}});
@@ -1019,7 +1031,7 @@ $('#pMenu').onclick=()=>{
       o.innerHTML=r.ok?`<p style="margin:6px 0">It works: a picture in ${r.seconds} seconds from ${esc(r.url)}, using ${esc(r.model||'the image app')}.${r.mode==='off'?' Picture mode is Off, so choose Big moments or Every turn above.':''}</p><img src="${r.image}" alt="Test picture" style="max-width:100%;border-radius:8px">`
         :`<p style="margin:6px 0">${esc(r.error)}</p>${r.url?`<p class="muted" style="margin:0">Image app: ${esc(r.url)}${r.models?.length?`. Models it has: ${esc(r.models.slice(0,6).join(', '))}${r.model?`. Picked: ${esc(r.model)}`:''}`:''}.</p>`:''}`}
     catch(e){o.textContent=e.message}b.disabled=false};
-  $('#mBackups').onclick=showBackups;$('#mNar').onclick=narratorBox;$('#mNotes').onclick=notesBox;$('#mExport').onclick=exportBox;
+  $('#mBackups').onclick=showBackups;$('#mNar').onclick=narratorBox;$('#mNotes').onclick=notesBox;$('#mExport').onclick=exportBox;$('#mNotion').onclick=()=>notionBox();
   $('#mStory').onchange=e=>{prefs.storyteller=e.target.checked;savePrefs();renderFeed()};
   ['model','scanModel','helperModel'].forEach(k=>{const el=$('#md_'+k);if(el)el.onchange=async()=>{try{const r=await api('/api/settings',{method:'POST',body:{models:{[k]:el.value}}});info.models=r.models;info.model=r.models.model;$('#mdS').textContent='Saved. The next turn uses it.'}catch(e){$('#mdS').textContent=e.message}}});
   $('#mOngoing').onclick=()=>{closeModal();if(TTS.ok)speechSynthesis.cancel();closePanel();show('home');reload()};
@@ -1058,6 +1070,34 @@ function exportBox(){
     const r=await fetch(`/api/games/${encodeURIComponent(game.id)}/export?${q}`,{headers:{'x-storyloom-key':KEY}});if(!r.ok)throw new Error('The export failed ('+r.status+').');
     const blob=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${game.world.title} - ${game.char.name}.md`.replace(/[\\/:*?"<>|]/g,'');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
     $('#exM').textContent='Exported. Check your Downloads folder.'}catch(e){$('#exM').textContent=e.message}};
+}
+
+// Save to Notion: optional, with the player's own Notion account. Nothing is sent until they press Save.
+async function notionBox(msg=''){
+  const gid=game.id,path=`/api/games/${encodeURIComponent(gid)}/notion`;let n;
+  try{n=await api(path)}catch(e){errBox(e.message);return}
+  if(game?.id!==gid)return;
+  const head='<h2>Save to Notion</h2>',link=u=>/^https:\/\//.test(u||'')?`<a href="${esc(u)}" target="_blank" rel="noopener">Open it in Notion</a>`:'';
+  if(!n.connected){
+    modal(`${head}<p class="small muted" style="margin:0">Optional. This puts a copy of your story in your own Notion account, and a free Notion plan is enough. Storyloom works the same without it.</p>
+    ${n.canConnect?`<ol class="small" style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Open <a href="${esc(n.tokenPage)}" target="_blank" rel="noopener">Notion's access tokens page</a> and sign in, or make a free account.</li><li>Press <b>New token</b>, name it Storyloom and give it the <b>Notion API</b> capability.</li><li>Press <b>Create token</b>, copy it and paste it here.</li></ol>
+    <div><label for="ntK">Notion key</label><input type="password" id="ntK" autocomplete="off" spellcheck="false"></div>
+    <p class="small muted" style="margin:0">The key can read and change what you can in Notion, so treat it like a password. It stays in config.json on this computer. Don't share that file.</p>`:'<p class="small" style="margin:0">To connect your account, open this on the computer that runs Storyloom.</p>'}
+    <span class="small" id="ntM" role="status">${esc(msg)}</span>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button>${n.canConnect?'<button class="btn pri" id="ntC">Connect</button>':''}</div>`);
+    if(n.canConnect)$('#ntC').onclick=async()=>{const b=$('#ntC'),m=$('#ntM');b.disabled=true;m.textContent='Checking the key…';
+      try{await api('/api/notion',{method:'POST',body:{token:$('#ntK').value}});if(m.isConnected&&!$('#modal').hidden)notionBox('Connected.')}catch(e){m.textContent=e.message;b.disabled=false}};
+    return}
+  modal(`${head}<p class="small muted" style="margin:0">Connected${n.workspace?` to ${esc(n.workspace)}`:''}. Saves the text of the whole story, without pictures, as a private page. Very long stories take more than one page.</p>
+  ${n.saved?`<p class="small" style="margin:0">${n.saved.at?`Last saved ${esc(new Date(n.saved.at).toLocaleString())}${n.saved.pages>1?` on ${n.saved.pages} pages`:''}.`:'The last save didn\'t finish, so the copy in Notion may be missing turns.'} ${link(n.saved.url)}</p><p class="small muted" style="margin:0">Updating replaces what's on that page, including anything you wrote there yourself.</p>`:''}
+  <label class="switch small"><input type="checkbox" id="ntX"> Include each turn's secret info</label>
+  <span class="small" id="ntM" role="status">${esc(msg)}</span>
+  <div class="row" style="justify-content:flex-end">${n.canConnect?'<button class="btn" id="ntD">Disconnect</button>':''}<button class="btn" data-close>Close</button>${n.saved?'<button class="btn" id="ntF">Save as a new page</button><button class="btn pri" id="ntU">Update the page</button>':'<button class="btn pri" id="ntU">Save</button>'}</div>`);
+  const btns=['#ntD','#ntF','#ntU'].map(x=>$(x)).filter(Boolean),m=$('#ntM');
+  const go=async(fn,wait,ok)=>{btns.forEach(b=>b.disabled=true);m.textContent=wait;try{await fn();if(m.isConnected&&!$('#modal').hidden)notionBox(ok)}catch(e){m.textContent=e.message;btns.forEach(b=>b.disabled=false)}};
+  const save=fresh=>go(()=>api(path,{method:'POST',body:{secret:$('#ntX').checked,fresh}}),'Saving to Notion…','Saved to Notion.');
+  $('#ntU').onclick=()=>save(false);if($('#ntF'))$('#ntF').onclick=()=>save(true);
+  if($('#ntD'))$('#ntD').onclick=()=>go(()=>api('/api/notion',{method:'DELETE'}),'Disconnecting…','Disconnected. Pages already in Notion stay there. To cancel the key itself, delete it in Notion.');
 }
 
 /* ---------- live updates from the server ---------- */
