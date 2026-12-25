@@ -14,10 +14,15 @@ This is the Mac version, from the `mac` branch. The Windows version is on the `m
 
 ## Setting it up
 
-1. Double-click the zip to unpack it, and move the folder somewhere permanent, for example your home folder.
+1. Double-click the installer zip (`Storyloom-23.0.0-Mac-Installer.zip`, or a newer version) to unpack it. You get one file, **`Install Storyloom.command`**.
 2. Open **Terminal** (press Command and Space, type Terminal, press Return).
-3. Type `bash` and a space, drag **`setup.command`** from the folder into the Terminal window, and press Return.
-4. Answer its questions. Pressing Return takes the suggested answer each time.
+3. Type `bash` and a space, drag **`Install Storyloom.command`** into the Terminal window, and press Return.
+4. Press Return to install in the `Storyloom` folder in your home folder, or drag in another folder first.
+5. Answer setup's questions. Pressing Return takes the suggested answer each time.
+
+If Storyloom is already in that folder, the installer updates it and skips setup. Your settings, worlds and saves stay as they are, and the old program files are copied to `.storyloom-update-backup`.
+
+If you have the whole Storyloom folder instead of the installer, run **`setup.command`** from it the same way. To make the installer yourself, run `bash tools/build-mac-installer.sh` in a git checkout of the `mac` branch.
 
 Setup sends you to the download page for **Node.js** and **Ollama** if they're missing and waits while you install them. Then it picks a model that fits your Mac and downloads it, asks which Obsidian vault to use, offers scene pictures, puts a **Storyloom** icon on your desktop, and offers to sign in to GitHub for updates.
 

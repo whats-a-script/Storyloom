@@ -15,3 +15,6 @@ Thumbs.db
 .storyloom-version.json
 .storyloom-files.json
 .storyloom-update-backup/
+
+# Made by tools/build-mac-installer.sh
+dist/

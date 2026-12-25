@@ -4,3 +4,5 @@
 # Mac scripts need Unix line endings, even when the folder is updated from Windows.
 *.command text eol=lf
 *.sh text eol=lf
+# Only needed to make the installer, so left out of it and of the zip that Update Storyloom downloads.
+/tools export-ignore
