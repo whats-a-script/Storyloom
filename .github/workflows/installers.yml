@@ -1,0 +1,40 @@
+# Builds the Mac and Windows installers and tests each one on a real machine of its kind.
+# The finished files are under "Artifacts" on the run's page. Nothing is published.
+# The Mac program comes from this commit; the Windows program comes from the main branch.
+name: Installers
+on:
+  push:
+    branches: [mac, 'claude/**']
+    paths: ['installer/**', '.github/workflows/installers.yml', 'lib/mac.sh', 'lib/setup-mac.js', '*.command', 'package.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: bash installer/mac/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: Storyloom-Mac, path: dist/*.pkg, if-no-files-found: error }
+      - run: bash installer/test/mac.sh dist/*.pkg
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Get Inno Setup if it's missing
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - shell: bash
+        run: bash installer/windows/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: Storyloom-Windows, path: dist/*.exe, if-no-files-found: error }
+      - shell: pwsh
+        run: ./installer/test/windows.ps1 (Get-Item dist/*.exe).FullName

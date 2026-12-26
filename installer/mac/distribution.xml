@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Storyloom __VERSION__</title>
+  <welcome file="welcome.html" mime-type="text/html"/>
+  <conclusion file="conclusion.html" mime-type="text/html"/>
+  <!-- Installs for this person only, so it needs no administrator password. -->
+  <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+  <options customize="never" require-scripts="true" hostArchitectures="arm64,x86_64"/>
+  <volume-check><allowed-os-versions><os-version min="14.0"/></allowed-os-versions></volume-check>
+  <choices-outline><line choice="storyloom"/></choices-outline>
+  <choice id="storyloom" title="Storyloom"><pkg-ref id="app.storyloom.pkg"/></choice>
+  <pkg-ref id="app.storyloom.pkg" version="__VERSION__">Storyloom-component.pkg</pkg-ref>
+</installer-gui-script>

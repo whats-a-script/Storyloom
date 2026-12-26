@@ -1,0 +1,10 @@
+#!/bin/bash
+# Storyloom.app: opens Storyloom in Terminal. The first time, it opens setup instead, which picks a
+# storyteller for this Mac and then starts the game.
+here="$HOME/Storyloom"
+if [ ! -f "$here/start.command" ]; then
+  osascript -e 'display dialog "The Storyloom folder is missing from your home folder. Run the Storyloom installer again." buttons {"OK"} default button 1 with title "Storyloom" with icon caution'
+  exit 1
+fi
+if [ -f "$here/config.json" ]; then exec open -a Terminal "$here/start.command"; fi
+exec open -a Terminal "$here/setup.command"

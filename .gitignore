@@ -16,5 +16,8 @@ Thumbs.db
 .storyloom-files.json
 .storyloom-update-backup/
 
-# Made by tools/build-mac-installer.sh
+# The copy of Node.js that the installer adds
+runtime/
+
+# Installers, made by the scripts in installer/
 dist/
