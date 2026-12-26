@@ -41,7 +41,7 @@ Setup sends you to the download page for **Node.js** and **Ollama** if they're m
 
 **What's different on a Mac:**
 
-- **Intel Macs** run the storyteller on the processor only, because Ollama can't use their graphics. Turns are slow, and pictures stay off because ComfyUI's Mac app needs an Apple chip.
+- **Intel Macs** run the storyteller on the processor only, because Ollama can't use their graphics. Turns are slow, and pictures stay off because Locally Uncensored's Mac app needs an Apple chip.
 - **Scene pictures** need an Apple chip and at least 16 GB of memory. They take longer to draw than on an NVIDIA card, so Storyloom waits up to 10 minutes for one. On Macs under 48 GB it frees the storyteller's memory before each picture.
 - **Closing the lid** pauses everything, long scans included. They carry on when the Mac wakes up.
 
@@ -49,7 +49,7 @@ Setup sends you to the download page for **Node.js** and **Ollama** if they're m
 
 ## Updating Storyloom
 
-You don't need to run setup again for a new version. In the app menu, under **Program**, press **Update Storyloom**, or run `update.command` in Terminal, the way you ran setup. Storyloom checks for a newer version when it starts and shows a note on the home screen when one is out, with what changed.
+You don't need to run setup again for a new version. In **Settings** on the start menu (or the menu in a story), under **Program**, press **Update Storyloom**, or run `update.command` in Terminal, the way you ran setup. Storyloom checks for a newer version when it starts and shows a note on the start menu when one is out, with what changed.
 
 - **What changes:** only the program's own files. `config.json`, your vault (stories, worlds, saves, scans), and anything else that isn't part of the program stay as they are. If you edited a program file yourself, the old copy is saved in `.storyloom-update-backup` first.
 - **Restarting:** Storyloom restarts itself with the new version and the page reloads. If it doesn't come back, close the Storyloom window and start it again.
@@ -73,14 +73,27 @@ Other settings under `"ai"`:
 - `numThread`: how many processor cores the model uses (`null` lets Ollama decide; setup sets it on Intel Macs).
 - `keepAlive`: how long the model stays loaded between turns (`"30m"`), so turns stay fast.
 - `scanNumCtx` (4096) and `scanStepSeconds` (150): the context and the time limit for each step of a story scan (at least 300 when the model runs on the processor).
+- `repeatPenalty` (1.1) and `repeatWindow` (1024): how strongly Ollama avoids words it has just used, and how many tokens back it looks. Ollama itself leaves this off, so Storyloom turns it on. If the story still repeats itself, try 1.15. Much higher makes the writing odd. Not in config.json until you add them.
 - `jsonMaxTokens` and `storyMaxTokens`: caps on how much the model writes per step, so a step can never run on forever.
 - `scanBackend`: set to `"claude"` to scan stories with Claude instead (much faster on an Intel Mac; it needs the Claude option below and sends the story to Anthropic).
+
+## The start menu
+
+Storyloom opens on a start menu. The arrow keys work there too.
+
+- **Continue** opens the story you played last, where you left it.
+- **New story** lists the worlds. Pick one, then your character.
+- **Load game** lists every story, newest first. **Continue** picks one up where you left it, **Saves** shows its named saves and rolling backups so you can go back to an earlier point, and **Delete** moves it to the trash folder.
+- **Make a world** goes to the box where you describe a world. To build one from a file or a story you have, press **Add story** on the same page.
+- **Settings** has the models, scene pictures, live background, Storyteller mode and updates. The menu inside a story has the same settings, plus what belongs to that story.
+
+The arrow at the top left of a story goes back to the start menu. Your story is already saved.
 
 ## Playing
 
 - **Take a turn** by tapping one of the three suggestions or typing your own action. While the storyteller writes, the send button turns into **Cancel**: it stops the turn and nothing is saved.
 - **Look back** with **Previous turn**, **Next turn** and **Skip to turn** under the action box. Looking back shows one turn at a time; **Return to present** takes you back. The present view shows the last 30 turns, with a button to show them all.
-- **Load game from this turn:** while looking back, this starts a second playthrough that continues from that turn. The story you came from isn't changed, and both show on the home screen.
+- **Load game from this turn:** while looking back, this starts a second playthrough that continues from that turn. The story you came from isn't changed, and both show under **Load game**.
 - **Regenerate** rewrites the latest turn. You can keep the same action or change the action and the direction first. Earlier versions are kept: use the arrows on the turn ("Version 2 of 3") to read them, and **Use this version** to put one back.
 - **Undo last turn** takes the latest turn back completely.
 - **Storyteller mode** (in the menu) adds **Edit text** and **Secret info** to every turn. Edit text rewrites what happened (the old text is kept with the turn). Secret info shows the storyteller's hidden plan at that turn.
@@ -118,9 +131,23 @@ Each story keeps its own stats in its save, so changing them never touches the w
 ## Saving, loading and exporting
 
 - **Save game** in the menu keeps a named save for good. **Load a save** lists your saves and the rolling backups.
-- **Ongoing games** goes back to the home screen, which lists every playthrough, newest first.
+- **Ongoing games** opens **Load game**, which lists every playthrough, newest first.
 - **Export story** saves one Markdown file with a `## Turn N` heading for each turn, in order. You can pick a range of turns and include each turn's secret info.
 - **Restart adventure** starts over with the same character (a backup is saved first; your notes and narrator settings stay).
+
+## Save to Notion (optional)
+
+**Save to Notion** in the menu puts a copy of a story in your own Notion account. It's free: a free Notion plan is enough. If you never connect it, Storyloom sends nothing to Notion and everything else works the same, without an account or internet.
+
+1. In the menu, press **Save to Notion**, and follow the link to Notion's access tokens page.
+2. Press **New token**, name it Storyloom, and give it the **Notion API** capability. On a free plan you need to be the workspace's owner, which you are in a workspace you made yourself.
+3. Copy the token, paste it into Storyloom and press **Connect**. This step has to be done on the computer that runs Storyloom; after that you can save from your phone too.
+
+- **What's saved:** the text of the whole story as a private page, without pictures. A very long story is split over several pages. Secret info is left out unless you tick it.
+- **Saving again** updates the same page and replaces what's on it, including anything you typed there. **Save as a new page** leaves the old one alone.
+- **The key** can read and change what you can in Notion, so treat it like a password. It's kept in `config.json`, in this computer's settings, so don't share that file. If your Storyloom folder syncs (OneDrive, for example), the key syncs with it.
+- **Expiry:** Notion's keys run out after a year at most. Make a new one and connect again; Storyloom remembers which pages it made.
+- **To stop:** press **Disconnect**, and delete the token in Notion. Pages already saved stay in Notion.
 
 ## Worlds and Add story (no rebuild needed)
 
@@ -135,6 +162,10 @@ Version 16 adds seven stories that start in the middle of things: the opening tu
 - **The Cartographer's Debt** (age-of-sail adventure): your father's last chart shows an island that isn't on any other map.
 - **Saltgrass Station** (weird western): a stranger walked in off the salt flats, and a dead telegraph line has a warning.
 - **The Lantern Bakery** (cozy fantasy, dice off): rekindle a star-lantern before the guild inspector arrives at dawn.
+
+Version 24 adds one more, also added once:
+
+- **Everything Must Go Down** (game-show dungeon comedy, RPG mode): the doors of a dead department store lock at midnight and the only exit is six floors down, on live television. Beat each Floor Manager, take the brass key and ride the lift. The game tracks your floor, level, XP, applause, store credit and the minutes to closing.
 
 To add a new story, pick one of these:
 
@@ -153,7 +184,7 @@ You can turn a story you've written or saved (a long playthrough log works too) 
 - **Quick scan** reads 6 parts (the opening closely, then samples, always including the end) and shows the result straight away.
 - **Where the story stops** (the default) starts play right where the text ends. The story opens with the last passage of what you loaded, word for word (kept in the world file under "## Where the story stops"), the world's setting is that moment, and a story-so-far summary goes into the story's memory. Your first move picks up from there. **At the beginning** starts at the start of the story.
 
-While a whole-story scan runs, the home screen shows it under **Story scans**: the part it's on, the time so far and about how long is left. It reads the last parts first, so **Build the world now** can make a draft world (one that starts where the story stops) from what's been read so far; you can play that draft while the scan goes on, and the world is rebuilt when the scan finishes. The scan waits while the storyteller writes a turn, so playing and scanning don't slow each other down. **Rebuild** lets you switch a finished world between starting at the beginning and where the story stops, without reading the story again.
+While a whole-story scan runs, the **New story** page shows it under **Story scans**: the part it's on, the time so far and about how long is left. It reads the last parts first, so **Build the world now** can make a draft world (one that starts where the story stops) from what's been read so far; you can play that draft while the scan goes on, and the world is rebuilt when the scan finishes. The scan waits while the storyteller writes a turn, so playing and scanning don't slow each other down. **Rebuild** lets you switch a finished world between starting at the beginning and where the story stops, without reading the story again.
 
 What it found is written to `Storyloom/Scans/<title> (scan).md` in your vault as it goes: everyone in the story, places, groups, themes, how the world works, the story in brief and what happens part by part.
 
@@ -182,8 +213,8 @@ With **Keep the story going** (on by default when you start a story), reaching y
 
 Worlds can have three extra sections, written in the world file (the template in Add story shows each one):
 
-- **Tracked**: values the game keeps, like gold, reputation, supplies or a quest stage. Each has a starting value, can be shown or hidden, and numbers can have a range. The storyteller updates them each turn, following each value's update rule; changes show under the turn and the values show in the side panel (hidden ones only in Storyteller mode).
-- **Triggers**: things that happen when conditions are met. A trigger can wait for a turn number, the start of the story, a situation the storyteller judges ("the player enters the mill"), a tracked value ("Gold at least 50"), a chance roll, the character you play, or other triggers having fired (or not). When it fires it can show a message, guide the next passage, add a hidden truth, change the objective, change tracked values (including dice, like "Gold - 1d6"), raise or lower a skill, offer choices, or end the story. Each fires once unless it says "Repeat: yes".
+- **Tracked**: values the game keeps, like gold, reputation, supplies or a quest stage. Each has a starting value, can be shown or hidden, and numbers can have a range. The storyteller updates them each turn, following each value's update rule; changes show under the turn and the values show in the side panel (hidden ones only in Storyteller mode). Mark a value `locked` and only triggers can change it.
+- **Triggers**: things that happen when conditions are met. A trigger can wait for a turn number, the start of the story, a situation the storyteller judges ("the player enters the mill"), a tracked value ("Gold at least 50"), a chance roll, the character you play, or other triggers having fired (or not). When it fires it can show a message, guide the next passage, add a hidden truth, change the objective, change tracked values (including dice, like "Gold - 1d6"), raise or lower a skill, offer choices, or end the story. Each fires once unless it says "Repeat: yes". They can also react to every turn (`every turn`) or to a roll (`roll succeeds`, `roll fails`, `roll critical`, `roll fumble`, or `roll free` in Story mode), to something you carry (`carrying: silver key`) or to where you are (`place: mill`).
 - **Lore**: entries with keywords. The storyteller reads an entry only when one of its keywords comes up, so a world can hold a lot of background without slowing every turn.
 
 ## Playing on a Mac and a PC
@@ -203,34 +234,38 @@ Directions have no word limit, and line breaks are kept, so you can write out a 
 You can act, steer the story, or both in the same turn.
 
 - **Do:** type what your character does in the action box, as usual. Risky actions get a skill roll.
-- **Direct the story:** press **Direct the story** above the action box and write what should happen next, out of character, for example "a storm hits and the bridge collapses". The storyteller makes it happen with no roll. Leave the action box empty to only direct, or fill in both.
+- **Direct the story:** press **Direct the story** above the action box and write what should happen next, out of character, for example "a storm hits and the bridge collapses". The storyteller makes it happen with no roll. Leave the action box empty to only direct, fill in both, or write a direction and pick a suggested action. Hiding the box keeps what you wrote for your next turn.
 - **Standing directions:** tick "Keep this as a standing direction" and the storyteller follows it every turn until you remove it, for example "the innkeeper is secretly a spy". They're listed in the Memory panel, where you can add or remove them, and on the story's Home note in Obsidian.
 - Directions show in the story as dashed bubbles, are marked in the event log, and are written into the session log in your vault as "Player direction".
 
 ## Scene pictures (optional)
 
-Storyloom can draw a picture of the scene and show it beside the passage, on the left (above it on a narrow screen). It uses a free image app on your own Mac, not the internet: **ComfyUI**, or **Automatic1111 / Forge** if you already use one of those.
+Storyloom can draw a picture of the scene and show it beside the passage, on the left (above it on a narrow screen). It uses [Locally Uncensored](https://locallyuncensored.com) (LU), a free app that runs image models on your own Mac, not the internet. **Automatic1111 / Forge** works too, if you already use one of those.
 
-- **Setting up:** it needs an Apple chip and at least 16 GB of memory. Run `setup.command` and say yes at the pictures step. It opens ComfyUI's download page, says what to do there, and finds the app once it's running.
+- **Setting up:** it needs an Apple chip, macOS 14 or newer and at least 16 GB of memory. Install LU and, in its model manager, an image model that fits your Mac. Some models have licenses that don't allow commercial use; LU's model list says which. `setup.command` can open the download page for you.
 - **When pictures are made:** in the app menu, under Scene pictures, pick **Off**, **Big moments** (the opening, key events and the ending) or **Every turn**. Any turn without a picture has a **Draw this scene** button.
-- **Describe the picture:** under every picture, and next to Draw this scene, **Describe the picture** lets you write what the picture should show in your own words and redraw it. It starts with the story's own description of the moment, so you can just fix what's wrong. You can also say how your character looks; Storyloom keeps that for the rest of the story's pictures. **Use the story's description** goes back to the automatic one.
+- **Pairing:** in LU's Settings, under Voice & Remote, Remote Access, Permissions, turn on **Create**. Then open **Remote** in LU's sidebar, press **Dispatch**, pick **LAN**, and type the code it shows in Storyloom's menu, under Scene pictures. LU ends a pairing after an hour without use, after a day, and when LU or Storyloom restarts, and then asks for a new code. While Remote is on, other devices on your network can reach LU's code page, so press Stop there when you're done.
+- **The image model:** pick any image model you have in LU, in Storyloom's menu under Scene pictures. Pictures keep the shape set by `width` and `height`, at the size the model is made for.
+- **Describe the picture:** press **Change the picture** under any picture, or **Describe the picture** on a turn without one, and write what it shows in your own words. The button right under the text makes LU draw it, replacing the picture you had. It starts with the story's own description of the moment, so you can fix what's wrong or add to it. You can also say how your character looks; Storyloom keeps that for the rest of the story's pictures. **Use the story's description** goes back to the automatic one.
+- **See it bigger:** click a picture to open it full size, and click again to zoom in. The cross, Esc or a click outside closes it.
+- **Steering the story with it:** with **Use my changes in the story** ticked, what you write becomes true and the storyteller builds the next turn on it. Add a cloaked stranger by the door and the stranger is there. **Save without drawing** changes only the story. It works without an image app too. Untick it to change only the drawing.
 - **What's in this picture?** gives a short written description of a picture that's already drawn, and says what doesn't match the scene. It needs an Ollama model that can look at pictures. Storyloom uses one you already have (gemma3, llava, qwen2.5vl and the like), or the one named in `ai.visionModel` in config.json. If you have none, it tells you; `ollama pull gemma3:4b` adds a small one (about 3 GB). **Drawn from** under a picture shows exactly what was sent to the image app.
 - **Pictures that match the story:** the storyteller now writes each picture's description using how the hero and the other people in the scene look, from your character's description (or the look you set in Describe the picture) and the story's notes on each person.
 - **Where they go:** each picture is saved in the story's `Pictures` folder in your vault and shown in that day's session log in Obsidian.
 - **Art style:** a world file can set the look with `art:`, for example `art: "moody watercolor"`. The starter worlds each have one.
+- **Picture look:** in the app menu, under Scene pictures, pick **World's art style** or **Realistic photo**. Realistic photo keeps what is happening in the scene, and the world's colors and mood, but asks for a photo instead of a painting. It is the starting look with LU. Pictures you already have stay as they are.
 - **Sharing the memory:** Ollama and the image app use the same memory. On Macs under 48 GB, setup turns on `unloadOllama`, which frees Ollama's memory before each picture; the next turn then takes a few seconds longer to start. If turns feel slow, use Big moments or a smaller storyteller model.
-- **Test pictures:** in the app menu, under Scene pictures, press **Test pictures**. Storyloom finds the image app (it tries ports 8000, 8188, 8001 and 8002), draws one picture and shows it, or tells you exactly what went wrong, in ComfyUI's own words where it gave a reason. If pictures were never set up on this Mac and ComfyUI is running, the test sets them up.
-- **The image model:** put a full checkpoint, such as `sd_xl_base_1.0.safetensors`, in ComfyUI's `models/checkpoints` folder, then press Refresh in ComfyUI or restart it. Storyloom picks an SDXL model if there is one and never the refiner, an inpainting model or a VAE. **Z-Image Turbo** works too: if ComfyUI has `z_image_turbo_bf16.safetensors` in `models/diffusion_models`, Storyloom uses it with the text encoder `qwen_3_4b.safetensors` (in `models/text_encoders`) and the VAE `ae.safetensors` (in `models/vae`), with the same settings as ComfyUI's own Z-Image Turbo template. If one of those two files is missing, Test pictures names it; ComfyUI's Templates menu can download it. Other models in `diffusion_models` (Flux, for example) aren't used yet. If both a checkpoint and Z-Image are there, the checkpoint is used. A Stable Diffusion 1.5 model is drawn at 768 by 432 so people don't come out doubled.
-- **If the image app isn't running:** the story carries on without the picture and shows a short note. Start ComfyUI and press Draw this scene. If ComfyUI has moved to another port, Storyloom finds it and remembers it for this Mac.
-- **The first picture is the slowest:** ComfyUI loads the model the first time, which can take a minute or two. Storyloom waits up to 10 minutes (`timeoutSec`).
-- Picture settings live under `images` in `config.json` (in this Mac's profile): `backend` (comfyui, a1111 or none), `url`, `mode`, `width`, `height`, `steps`, `checkpoint` (a file name to use one model in particular), `timeoutSec` and `unloadOllama`.
+- **Test pictures:** in the app menu, under Scene pictures, press **Test pictures**. Storyloom draws one picture and shows it, or tells you what went wrong, in the image app's own words where it gave a reason.
+- **If the image app isn't running:** the story carries on without the picture and shows a short note. Open LU, pair it again if it asks, and press Draw this scene.
+- **The first picture is the slowest:** the app loads the model the first time, which can take a minute or two. Storyloom waits up to 10 minutes (`timeoutSec`).
+- Picture settings live under `images` in `config.json` (in this Mac's profile): `backend` (lu, a1111 or none), `luModel`, `luUrl`, `url` (for Automatic1111 / Forge), `mode`, `look` (auto, world or photo), `width`, `height`, `steps` (for Automatic1111 / Forge), `timeoutSec` and `unloadOllama`.
 
 ## Live background
 
 Behind the story, a quiet animated scene follows what's happening: **rain**, a **storm** (with the odd soft flash of lightning), **snow**, **stars**, a **city at night** with windows that come on and off, **firelight** for taverns and campfires, drifting **fog**, or **shifting colors**. Its colors follow the mood of the moment: calm, warm, tense, danger, mystery, sad or joyful.
 
 - **How it's picked:** each turn, the storyteller names the backdrop and the mood along with the rest of the turn's records. Older turns are matched from words in the passage, like rain, fire or city, and the world's own look.
-- **Light on your computer:** it draws a few dozen dots and lines at up to 30 frames a second, and stops when the window is hidden, so it doesn't compete with Ollama or ComfyUI for the graphics card.
+- **Light on your computer:** it draws a few dozen dots and lines at up to 30 frames a second, and stops when the window is hidden, so it doesn't compete with Ollama or the image app for the graphics card.
 - **Easy to read:** each turn sits on its own dark panel over the scene.
 - **Moving, Still or Off:** in the menu, under Live background, kept for each device. If your computer is set to reduce motion, it starts as Still.
 
@@ -286,7 +321,9 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 - `lib/notes.js`: writes the Obsidian notes and reads your edits
 - `lib/store.js`: saving, backups, recovery and live file watching
 - `lib/ai.js`: Ollama, Claude and demo storytellers
-- `lib/images.js`: scene pictures from ComfyUI or Automatic1111 / Forge
+- `lib/images.js`: scene pictures from Locally Uncensored or Automatic1111 / Forge
+- `lib/lu.js`: the connection to Locally Uncensored
+- `lib/notion.js`: the optional Save to Notion
 - `lib/worldfiles.js`: reads and writes the world files
 - `lib/scan.js`: scans a story and builds a world from it
 - `lib/scanjob.js`: whole-story scans in the background, with saved progress

@@ -10,14 +10,16 @@ import { IDEAS, normWorld, normNarrator, NARRATORS } from './lib/worlds.js';
 import { TEMPLATE } from './lib/worldfiles.js';
 import { scanStory } from './lib/scan.js';
 import { ScanJobs } from './lib/scanjob.js';
-import { createImages, picFile, picRe, MODES } from './lib/images.js';
-import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens, rollsOn } from './lib/engine.js';
+import { createImages, picFile, picRe, MODES, LOOKS } from './lib/images.js';
+import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens, repeatRules, rollsOn, steerOf } from './lib/engine.js';
+import { repeatFilter, writeFresh } from './lib/repeat.js';
 import { findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
 import { Store, unTurn } from './lib/store.js';
 import { createUpdater } from './lib/updater.js';
 import { MAC, PLATFORM, W, thisComputer, profileKey, newProfileKey } from './lib/host.js';
 import { findToken } from './lib/mac.js';
+import { createNotion, storyPages, TOKEN_PAGE } from './lib/notion.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const BACKDROPS = ['rain', 'storm', 'snow', 'stars', 'city', 'embers', 'fog', 'plain'], MOODS = ['calm', 'warm', 'tense', 'danger', 'mystery', 'sad', 'joyful'];
@@ -144,13 +146,17 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     const resume = !action && !direct && !e.turns.length && g.world.resumeText;
     let text;
     if (resume) { text = g.world.resumeText; out({ type: 'text', text }); }
-    else text = (await ai.stream(narratePrompt(g, e.turns, action, ev, cfg.memory, direct), t => out({ type: 'text', text: t }), ac.signal, { maxTokens: storyTokens(g, cfg.ai) })).trim();
+    else {
+      const prompt = narratePrompt(g, e.turns, action, ev, cfg.memory, direct), maxTokens = storyTokens(g, cfg.ai); let tries = 0;
+      const write = onText => { if (tries++) out({ type: 'status', text: 'That was repeating itself. Writing it again…' }); return ai.stream(prompt, onText, ac.signal, { maxTokens }); };
+      text = (await writeFresh(write, t => out({ type: 'text', text: t }), ai.canned ? {} : repeatRules(g, e.turns, action, direct))).trim();
+    }
     if (!text) throw new Error('The storyteller returned nothing. Try again.');
     out({ type: 'status', text: 'Updating memory…' });
-    let j = null; try { j = await ai.json(statePrompt(g, action, ev, text, direct), ac.signal); } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
+    let j = null; try { j = await ai.json(statePrompt(g, action, ev, text, direct, steerOf(e.turns)), ac.signal); } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
     if (ac.signal.aborted) throw stopped();
     const turn = { n, action: action || null, direct: direct || null, keep: !!(direct && keep), ev, text, ch: null, at: Date.now(), ...(resume ? { resumed: true } : {}) };
-    turn.ch = applyState(g, j, n, text); g.st.turn = n;
+    turn.ch = applyState(g, j, n, text, ev); g.st.turn = n;
     if (g.st.needGoal) {
       out({ type: 'status', text: 'Goal reached. Choosing the next one…' });
       let next = '';
@@ -179,7 +185,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
   }
 }
 // An earlier version of a turn, kept when you regenerate. Its game state stays in the states folder.
-const versionOf = t => ({ action: t.action, direct: t.direct, keep: t.keep, ev: t.ev, text: t.text, ch: t.ch, secret: t.secret, pic: t.pic, bg: t.bg, at: t.at, edits: t.edits });
+const versionOf = t => ({ action: t.action, direct: t.direct, keep: t.keep, ev: t.ev, text: t.text, ch: t.ch, secret: t.secret, pic: t.pic, picOwn: t.picOwn, picSteer: t.picSteer, bg: t.bg, at: t.at, edits: t.edits });
 
 // Put an earlier version of the latest turn back, keeping edits made since.
 function useVersion(e, k) {
@@ -210,8 +216,32 @@ function exportStory(e, { secret = false, from = null, to = null } = {}) {
   return md;
 }
 
+// Save to Notion (optional). The player's key and the pages each story was saved to are kept in this
+// computer's own settings, and the key is never sent to the browser.
+let notion = { ...(prof.notion || {}) };
+const notionSaving = new Set();
+function setNotion(f) { notion = { ...notion, ...f }; for (const k of Object.keys(notion)) if (notion[k] == null) delete notion[k]; saveMine(p => { p.notion = notion; }); }
+const notionFor = token => createNotion({ token, api: cfg.notion?.api });
+function notionState(req, e) {
+  const s = notion.stories?.[e.id];
+  return { connected: !!notion.token, workspace: notion.workspace || '', canConnect: isLocal(req), tokenPage: TOKEN_PAGE, saved: s?.pages?.length ? { url: s.pages[0].url, pages: s.pages.length, at: s.at } : null };
+}
+async function saveToNotion(e, { secret = false, fresh = false } = {}) {
+  if (!notion.token) throw new Error('Connect your Notion account first.');
+  if (!e.turns.length) throw new Error('There is nothing to save yet. Play the first turn.');
+  if (notionSaving.has(e.id)) throw new Error('This story is already being saved to Notion.');
+  notionSaving.add(e.id);
+  try {
+    const pages = storyPages(e.meta, e.turns, { secret });
+    const keep = (list, at = null) => setNotion({ stories: { ...notion.stories, [e.id]: { pages: list.slice(), at } } });   // no time until every page is written
+    keep(await notionFor(notion.token).save(pages, fresh ? [] : notion.stories?.[e.id]?.pages, list => keep(list)), Date.now());
+    say(`Saved "${e.dir}" to Notion.`);
+  } finally { notionSaving.delete(e.id); }
+}
+
 // One picture at a time, so the graphics card isn't asked for two at once.
 let paintQueue = Promise.resolve();
+const imagesInfo = async () => ({ enabled: images.enabled, backend: images.backend, app: images.appName, canLeave: images.canLeaveLU, mode: images.mode, ...(await images.health()) });
 function paint(e, t) {
   e.painting = e.painting || new Set(); if (e.painting.has(t.n)) return;
   e.painting.add(t.n); e.picError = null; push({ type: 'picture', gameId: e.id, n: t.n, state: 'start' });
@@ -233,7 +263,7 @@ async function summarize(e) {
   const upto = last - 5, fold = e.turns.filter(t => t.n > s.sumThrough && t.n <= upto); if (!fold.length) return;
   e.summing = true;
   try {
-    const txt = (await ai.text(summaryPrompt(e.meta, fold))).trim();
+    const txt = repeatFilter()(await ai.text(summaryPrompt(e.meta, fold))).text;
     if (txt && !e.busy) { e.meta.st.summary = txt.slice(0, 3000); e.meta.st.sumThrough = upto; store.commitMem(e); push({ type: 'memory', gameId: e.id }); }
   } catch (err) { say('Summary skipped:', err.message); }
   e.summing = false;
@@ -329,7 +359,7 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => { clearInterval(ping); clients.delete(res); }); return;
     }
     if (p[0] === 'state' && M === 'GET') {
-      return send(res, 200, { info: { platform: MAC ? 'mac' : 'pc', backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: { enabled: images.enabled, backend: images.backend, mode: images.mode, ...(await images.health()) }, version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
+      return send(res, 200, { info: { platform: MAC ? 'mac' : 'pc', backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: await imagesInfo(), version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
     }
     if (p[0] === 'update') {
       if (!isLocal(req)) return fail(res, 403, `Updates can only be started on the ${W.pc} that runs Storyloom.`);
@@ -349,8 +379,16 @@ const server = http.createServer(async (req, res) => {
       const b = await body(req);
       if (b.imageMode !== undefined) {
         if (!MODES.includes(b.imageMode)) return fail(res, 400, 'Unknown picture setting.');
-        if (!images.enabled && b.imageMode !== 'off') return fail(res, 400, `Pictures need an image generator such as ComfyUI. Run ${W.setup} again and say yes to pictures, or see the README.`);
+        if (!images.enabled && b.imageMode !== 'off') return fail(res, 400, 'Pictures need Locally Uncensored. Pair it first, in the menu under Scene pictures.');
         images.mode = b.imageMode; saveMine(p => { p.images = { ...(p.images || {}), mode: b.imageMode }; });
+      }
+      if (b.imageLook !== undefined) {
+        if (!LOOKS.includes(b.imageLook)) return fail(res, 400, 'Unknown picture look.');
+        images.look = b.imageLook; saveMine(p => { p.images = { ...(p.images || {}), look: b.imageLook }; });
+      }
+      if (b.luModel !== undefined) {
+        if (typeof b.luModel !== 'string' || b.luModel.length > 200) return fail(res, 400, 'That model name is not valid.');
+        images.luModel = b.luModel; saveMine(p => { p.images = { ...(p.images || {}), luModel: b.luModel }; });
       }
       if (b.models && typeof b.models === 'object') {
         const ok = v => typeof v === 'string' && (v === '' || /^[\w.:\/-]{1,80}$/.test(v));
@@ -363,6 +401,26 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { models: await modelInfo() });
       }
       return send(res, 200, { mode: images.mode });
+    }
+    if (p[0] === 'notion' && !p[1] && (M === 'POST' || M === 'DELETE')) {
+      if (!isLocal(req)) return fail(res, 403, 'Connect or disconnect Notion on the computer that runs Storyloom.');
+      if (M === 'DELETE') { setNotion({ token: null, workspace: null }); return send(res, 200, { ok: true }); }
+      const token = String((await body(req)).token || '').trim();
+      if (!/^[\x21-\x7e]{20,500}$/.test(token)) return fail(res, 400, 'That doesn\'t look like a Notion key. Copy the whole key from Notion and paste it here.');
+      const { workspace } = await notionFor(token).me();
+      setNotion({ token, workspace }); say('Connected to Notion.');
+      return send(res, 200, { ok: true });
+    }
+    // Which app draws the pictures: Locally Uncensored, paired with its code, or the one used before it.
+    if (p[0] === 'pictures' && p[1] === 'app' && M === 'POST') {
+      if (!isLocal(req)) return fail(res, 403, `Change the picture app on the ${W.pc} that runs Storyloom.`);
+      const b = await body(req);
+      if (b.app === 'lu') {
+        let set; try { set = await images.useLU(b.code); } catch (err) { return fail(res, 400, err.message); }
+        saveMine(p => { p.images = { ...(p.images || {}), ...set }; }); say('Pictures are now drawn by Locally Uncensored.');
+      } else if (b.app === 'other') { const set = images.leaveLU(); saveMine(p => { p.images = { ...(p.images || {}), ...set }; }); say('Pictures are now drawn by the image app used before.'); }
+      else return fail(res, 400, 'Unknown picture app.');
+      return send(res, 200, { images: await imagesInfo() });
     }
     if (p[0] === 'pictures' && p[1] === 'test' && M === 'POST') {
       const file = path.join(store.root, '.storyloom-test.png'); try { fs.rmSync(file, { force: true }); } catch {}
@@ -438,12 +496,14 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, max-age=86400' }); return fs.createReadStream(abs).pipe(res);
       }
       if (p[2] === 'picture' && M === 'POST') {
-        if (!images.enabled) return fail(res, 400, `Pictures need an image generator such as ComfyUI. Run ${W.setup} again and say yes to pictures, or see the README.`);
-        const b = await body(req), n = +b.n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
+        const b = await body(req), draw = b.draw !== false, n = +b.n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
+        if (draw && !images.enabled && !(await images.locate())) return fail(res, 400, images.notAnswering() + ' You can still save the description for the story.');
         // The player's own description of what to draw ('' goes back to the story's own), and their character's look.
-        if (typeof b.prompt === 'string') store.setTurnPic(e, n, { picOwn: b.prompt.replace(/\s+/g, ' ').trim().slice(0, 800) || null });
+        // With steer, the description is also true in the story and shapes the next passage; draw: false only saves it.
+        if (typeof b.prompt === 'string') { const own = b.prompt.replace(/\s+/g, ' ').trim().slice(0, 800) || null; store.setTurnPic(e, n, { picOwn: own, picSteer: own && b.steer === true ? true : null }); store.writeNotes(e); }
         if (typeof b.look === 'string') { e.meta.st.look = b.look.replace(/\s+/g, ' ').trim().slice(0, 300); store.commitMem(e); }
-        paint(e, t); return send(res, 200, pub(e));
+        if (draw) paint(e, t);
+        return send(res, 200, pub(e));
       }
       if (p[2] === 'describe' && M === 'POST') {
         const n = +(await body(req)).n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
@@ -464,6 +524,8 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'no-store' });
         return res.end(md);
       }
+      if (p[2] === 'notion' && M === 'GET') return send(res, 200, notionState(req, e));
+      if (p[2] === 'notion' && M === 'POST') { const b = await body(req); await saveToNotion(e, { secret: !!b.secret, fresh: !!b.fresh }); return send(res, 200, notionState(req, e)); }
       if (p[2] === 'backups' && M === 'GET') return send(res, 200, { backups: store.backups(e) });
       if (p[2] === 'restore' && M === 'POST') { store.restore(e, String((await body(req)).file || '')); return send(res, 200, pub(e)); }
     }

@@ -2,6 +2,43 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v31
+- **Start menu:** Storyloom now opens on a start menu: Continue your last story, New story, Load game, Make a world and Settings.
+- **Load game** lists every story, newest first. Continue one where you left it, open its saves and backups to go back to an earlier point, or delete it, without opening the story first.
+- **Settings before you play:** models, scene pictures, the live background, Storyteller mode and updates can be changed from the start menu, not only from inside a story.
+- Fixed: opening another story while a turn was still being written could leave Storyloom unable to write turns until the page was reloaded.
+
+## v30
+- **Pictures now come from Locally Uncensored, not ComfyUI:** Storyloom draws with the free Locally Uncensored (LU) app. Pair the two with the code LU shows, in the menu under Scene pictures, and pick any image model you have in LU. Storyloom no longer uses ComfyUI itself or its Prompt Builder pack. Pictures you already have stay.
+- **More detail:** pictures are drawn at the size the model is made for, about twice as many pixels as before.
+
+## v29
+- **Realistic photo pictures:** a new Picture look choice in the menu, under Scene pictures: the world's own art style, or a realistic photo of the scene. If ComfyUI has the free Photoreal Prompt Builder pack, Storyloom writes its picture prompts with it and starts out on Realistic photo. Without the pack nothing changes until you pick it, and it needs nothing extra installed.
+
+## v28
+- **No more repeating:** the storyteller could get stuck and write the same sentences and paragraphs over and over. Storyloom now turns on Ollama's guard against repeats, takes out the ones that still get through while the text is written, and stops the storyteller when it goes round in circles. Short lines, what people say and lines you asked for can still come back.
+- Stories that already have repeats in them recover: the storyteller no longer reads those repeats back when it writes the next turn. The long-term summary, which it reads every turn, now sticks to facts, so stock lines don't live on there either. Your saved turns are not changed.
+
+## v27
+- **Change the picture:** a clear button under every picture, and another right under its description. Edit the text, press it, and ComfyUI draws a new picture.
+- **Bigger pictures:** click a picture to see it full size, and click again to zoom in.
+- Storyloom now looks for ComfyUI when you ask for a picture, even if pictures weren't set up before.
+
+## v26
+- **Steer the story with the picture:** what you write in Describe the picture now goes to the storyteller too. It becomes true, and the next turn is built on it. Untick "Use my changes in the story" to change only the drawing. With pictures off, use Describe the scene under a turn.
+- **Direct the story is followed more closely:** the storyteller is told to make every part of your direction happen and keep it true, brings up its notes on anyone you name in it, and keeps past directions in its long-term summary.
+- Fixed: a direction you had typed was ignored when you picked a suggested action or hid the direction box.
+- Fixed: a picture description you wrote was lost when you regenerated the turn and then went back to the earlier version.
+
+## v25
+- **Save to Notion:** optional, in the menu next to Export story. Connect your own Notion account (the free plan is enough) and Storyloom puts a copy of the story there; saving again updates the same page. Without it, nothing changes and nothing is sent.
+
+## v24
+- **New world, Everything Must Go Down:** a dark comedy dungeon crawl on live television. You're locked in a department store that goes six floors down, with levels, loot with a catch, staff badges, sponsors, an audience to win over and a loyal shopping trolley. It's added to your worlds the next time Storyloom starts.
+- **World files:** a tracked value can be `locked` so only triggers change it, and triggers can react to `every turn` and to a roll (`roll succeeds`, `fails`, `critical`, `fumble`, or `free` in Story mode), to what you carry (`carrying: silver key`) and to where you are (`place: mill`). `Take:` removes an item.
+- Fixed: small models could set off the wrong trigger by answering true or false for each situation.
+- Fixed: when a world sets the next goal itself, the storyteller no longer replaces it with one it made up.
+
 ## v23
 - **Hermes 3 is the storyteller:** new installs use `hermes3` in Ollama, and setup suggests it. Your current model stays until you switch: run `ollama pull hermes3`, then pick it under Models in the menu, or run setup again.
 - **One-file Mac installer:** Install Storyloom.command installs Storyloom, or updates the copy you have and keeps your settings, worlds and saves.
