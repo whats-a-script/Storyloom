@@ -241,7 +241,7 @@ async function saveToNotion(e, { secret = false, fresh = false } = {}) {
 
 // One picture at a time, so the graphics card isn't asked for two at once.
 let paintQueue = Promise.resolve();
-const imagesInfo = async () => ({ enabled: images.enabled, backend: images.backend, app: images.appName, mode: images.mode, ...(await images.health()) });
+const imagesInfo = async () => ({ enabled: images.enabled, backend: images.backend, app: images.appName, canLeave: images.canLeaveLU, mode: images.mode, ...(await images.health()) });
 function paint(e, t) {
   e.painting = e.painting || new Set(); if (e.painting.has(t.n)) return;
   e.painting.add(t.n); e.picError = null; push({ type: 'picture', gameId: e.id, n: t.n, state: 'start' });
@@ -379,7 +379,7 @@ const server = http.createServer(async (req, res) => {
       const b = await body(req);
       if (b.imageMode !== undefined) {
         if (!MODES.includes(b.imageMode)) return fail(res, 400, 'Unknown picture setting.');
-        if (!images.enabled && b.imageMode !== 'off') return fail(res, 400, `Pictures need an image generator such as ComfyUI. Run ${W.setup} again and say yes to pictures, or see the README.`);
+        if (!images.enabled && b.imageMode !== 'off') return fail(res, 400, 'Pictures need Locally Uncensored. Pair it first, in the menu under Scene pictures.');
         images.mode = b.imageMode; saveMine(p => { p.images = { ...(p.images || {}), mode: b.imageMode }; });
       }
       if (b.imageLook !== undefined) {
@@ -497,8 +497,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (p[2] === 'picture' && M === 'POST') {
         const b = await body(req), draw = b.draw !== false, n = +b.n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
-        // ComfyUI may have been started or installed since setup, so look for it before giving up.
-        if (draw && !images.enabled && !(await images.locate())) return fail(res, 400, 'Storyloom couldn\'t find ComfyUI. Start ComfyUI, wait until it has finished loading, then try again. Or draw with Locally Uncensored: pair it in Storyloom\'s menu, under Scene pictures. You can still save the description for the story.');
+        if (draw && !images.enabled && !(await images.locate())) return fail(res, 400, images.notAnswering() + ' You can still save the description for the story.');
         // The player's own description of what to draw ('' goes back to the story's own), and their character's look.
         // With steer, the description is also true in the story and shapes the next passage; draw: false only saves it.
         if (typeof b.prompt === 'string') { const own = b.prompt.replace(/\s+/g, ' ').trim().slice(0, 800) || null; store.setTurnPic(e, n, { picOwn: own, picSteer: own && b.steer === true ? true : null }); store.writeNotes(e); }
