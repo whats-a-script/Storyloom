@@ -10,7 +10,7 @@ import { IDEAS, normWorld, normNarrator, NARRATORS } from './lib/worlds.js';
 import { TEMPLATE } from './lib/worldfiles.js';
 import { scanStory } from './lib/scan.js';
 import { ScanJobs } from './lib/scanjob.js';
-import { createImages, picFile, picRe, MODES } from './lib/images.js';
+import { createImages, picFile, picRe, MODES, LOOKS } from './lib/images.js';
 import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens, repeatRules, rollsOn, steerOf } from './lib/engine.js';
 import { repeatFilter, writeFresh } from './lib/repeat.js';
 import { findTracked, changeTracked } from './lib/rules.js';
@@ -380,6 +380,10 @@ const server = http.createServer(async (req, res) => {
         if (!MODES.includes(b.imageMode)) return fail(res, 400, 'Unknown picture setting.');
         if (!images.enabled && b.imageMode !== 'off') return fail(res, 400, `Pictures need an image generator such as ComfyUI. Run ${W.setup} again and say yes to pictures, or see the README.`);
         images.mode = b.imageMode; saveMine(p => { p.images = { ...(p.images || {}), mode: b.imageMode }; });
+      }
+      if (b.imageLook !== undefined) {
+        if (!LOOKS.includes(b.imageLook)) return fail(res, 400, 'Unknown picture look.');
+        images.look = b.imageLook; saveMine(p => { p.images = { ...(p.images || {}), look: b.imageLook }; });
       }
       if (b.models && typeof b.models === 'object') {
         const ok = v => typeof v === 'string' && (v === '' || /^[\w.:\/-]{1,80}$/.test(v));
