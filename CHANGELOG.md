@@ -4,6 +4,7 @@ Update Storyloom shows the entries newer than the version you had.
 
 ## v32
 - **A new logo:** a lotus that is half petals and half flame, with loom threads below it. It is on the start menu, next to the Storyloom name and on the browser tab.
+- Fixed: setup said Storyloom was "taking a while to start" and did not open the browser, even though it was running.
 
 ## v31
 - **Start menu:** Storyloom now opens on a start menu: Continue your last story, New story, Load game, Make a world and Settings.

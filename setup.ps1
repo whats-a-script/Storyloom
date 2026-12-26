@@ -453,12 +453,14 @@ try {
   Step 8 'Starting Storyloom'
   $port = 3000; if ($cfg.port) { $port = [int]$cfg.port }
   $url = "http://localhost:$port"
+  # Windows tries IPv6 first for localhost, but Storyloom listens on IPv4, so a short check there times out.
+  $check = "http://127.0.0.1:$port"
   $running = $false
-  try { Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 2 | Out-Null; $running = $true } catch {}
+  try { Invoke-WebRequest -Uri $check -UseBasicParsing -TimeoutSec 2 | Out-Null; $running = $true } catch {}
   if ($running) { Ok 'Storyloom is already running. Restart it (close its window, then start it again) to use the new settings.'; Start-Process $url }
   elseif (-not $NoStart -and (YesNo 'Start Storyloom now?')) {
     Start-Process (Join-Path $Here 'start.bat') -WorkingDirectory $Here
-    for ($i = 0; $i -lt 30 -and -not $running; $i++) { Start-Sleep -Seconds 1; try { Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 2 | Out-Null; $running = $true } catch {} }
+    for ($i = 0; $i -lt 30 -and -not $running; $i++) { Start-Sleep -Seconds 1; try { Invoke-WebRequest -Uri $check -UseBasicParsing -TimeoutSec 2 | Out-Null; $running = $true } catch {} }
     if ($running) { Ok "Storyloom is running at $url"; Start-Process $url }
     else { Warn 'Storyloom is taking a while to start. Check its window for a message.' }
   }
