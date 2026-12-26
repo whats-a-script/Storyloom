@@ -10,7 +10,7 @@
     2. Checks for Ollama, offers to install it, and makes sure it's running.
     3. Looks at your graphics card and suggests a storyteller model, then downloads it.
     4. Finds your Obsidian vaults so you can pick where the notes go.
-    5. Optional: sets up scene pictures with ComfyUI, a free image app (asks first).
+    5. Optional: sets up scene pictures with Locally Uncensored, a free AI app (asks first).
     6. Saves your choices in config.json (keeping any other settings you changed).
     7. Offers a desktop shortcut.
     8. Starts Storyloom and opens it in your browser.
@@ -132,28 +132,24 @@ function Suggest-Model($gb, $usable = $true) {
 }
 
 # Scene pictures: look for an image app already running on this PC.
-# ComfyUI Desktop listens on 8000 (or the next free port), portable ComfyUI on 8188,
-# Automatic1111 and Forge on 7860.
+# Automatic1111 and Forge listen on 7860. Locally Uncensored is paired in Storyloom's menu instead.
 function Find-ImageServer {
-  foreach ($p in 8000, 8001, 8002, 8188) {
-    try { Invoke-RestMethod -Uri "http://127.0.0.1:$p/system_stats" -UseBasicParsing -TimeoutSec 2 | Out-Null; return @{ Backend = 'comfyui'; Url = "http://127.0.0.1:$p" } } catch {}
-  }
   foreach ($p in 7860, 7861) {
     try { Invoke-RestMethod -Uri "http://127.0.0.1:$p/sdapi/v1/options" -UseBasicParsing -TimeoutSec 2 | Out-Null; return @{ Backend = 'a1111'; Url = "http://127.0.0.1:$p" } } catch {}
   }
   return $null
 }
 
-function Suggest-ImageModel($gb) {
-  if ($gb -ge 8) { return @{ Name = 'an SDXL model, such as SDXL base 1.0 or Juggernaut XL'; W = 1024; H = 576 } }
-  return @{ Name = 'a Stable Diffusion 1.5 model, such as DreamShaper 8'; W = 768; H = 432 }
+function Suggest-ImageSize($gb) {
+  if ($gb -ge 8) { return @{ W = 1024; H = 576 } }
+  return @{ W = 768; H = 432 }
 }
 
 function Set-Prop($obj, $name, $value) { $obj | Add-Member -NotePropertyName $name -NotePropertyValue $value -Force }
 
 function Use-Images($cfg, $backend, $url, $gb) {
   if (-not $cfg.images) { Set-Prop $cfg 'images' ([pscustomobject]@{}) }
-  $m = Suggest-ImageModel $gb
+  $m = Suggest-ImageSize $gb
   Set-Prop $cfg.images 'backend' $backend
   Set-Prop $cfg.images 'url' $url
   if (-not $cfg.images.mode -or $cfg.images.mode -eq 'off') { Set-Prop $cfg.images 'mode' 'key' }
@@ -378,6 +374,8 @@ try {
   Step 5 'Scene pictures (optional)'
   $gb = 0; if ($gpu -and $gpu.GB) { $gb = [int]$gpu.GB }
   $found = Find-ImageServer
+  # An image app Storyloom no longer uses.
+  if ($cfg.images -and $cfg.images.backend -and $cfg.images.backend -notin 'lu', 'a1111', 'none') { Set-Prop $cfg.images 'backend' 'lu'; Set-Prop $cfg.images 'url' '' }
   $setUp = ($cfg.images -and $cfg.images.backend -and $cfg.images.backend -ne 'none')
   if ($cpuOnly -and -not $found -and -not $setUp) {
     Say '  Scene pictures need a graphics card, and this PC does not have one the image app can use, so pictures stay off.'
@@ -386,21 +384,18 @@ try {
     Ok "Found an image app running at $($found.Url)."
     if (YesNo 'Use it for Storyloom scene pictures?') { Use-Images $cfg $found.Backend $found.Url $gb; Ok 'Pictures are on for big moments. You can change that in the app menu.' }
   } elseif ($setUp) {
-    Ok "Pictures are set up to use $($cfg.images.url). Start that app whenever you want pictures."
+    if ($cfg.images.backend -eq 'lu') { Ok "Pictures are set up to use Locally Uncensored. Pair it in Storyloom's menu, under Scene pictures, when you play." }
+    else { Ok "Pictures are set up to use $($cfg.images.url). Start that app whenever you want pictures." }
     if (-not $cpuOnly -and $cfg.images.mode -eq 'off') { Set-Prop $cfg.images 'mode' 'key'; Ok 'Pictures were turned off (they were set up on a PC without a graphics card). They are on again for big moments on this PC.' }
   } else {
-    Say '  Storyloom can draw a picture of the scene at big moments, using ComfyUI, a free image app that runs on your graphics card.'
+    Say '  Storyloom can draw a picture of the scene at big moments, using Locally Uncensored, a free AI app that runs on your graphics card.'
     Say '  It shares the card with Ollama, so turns can slow down on smaller cards. You can turn pictures off in the app any time.'
     if (YesNo 'Set up scene pictures?' $false) {
-      $m = Suggest-ImageModel $gb
-      Say '  If you already have ComfyUI, answer no to installing it.'
-      [void](Install-WithWinget 'Comfy.ComfyUI-Desktop' 'ComfyUI Desktop' 'https://www.comfy.org/download')
-      Say '  Open ComfyUI from the Start menu and let it finish its first-time setup.'
-      Say "  Then download an image model in ComfyUI. For your card, pick $($m.Name)."
-      [void](Read-Host '  Press Enter once ComfyUI is open and has a model')
-      $found = Find-ImageServer
-      if ($found) { Use-Images $cfg $found.Backend $found.Url $gb; Ok "Pictures are on, using ComfyUI at $($found.Url)." }
-      else { Use-Images $cfg 'comfyui' 'http://127.0.0.1:8000' $gb; Warn 'ComfyUI is not answering yet. Storyloom will use it once it is running; if it uses another port, change images.url in config.json.' }
+      Start-Process 'https://locallyuncensored.com'
+      Say '  1. Download the Windows version from the page that just opened, and install it.'
+      Say '  2. Let it set up its image engine (its own copy of ComfyUI), then install an image model that it marks as fitting your card.'
+      Say "  3. When you play, open Storyloom's menu. Scene pictures shows how to pair the two with a six-digit code."
+      Use-Images $cfg 'lu' '' $gb; Ok 'Pictures are on for big moments, once the two are paired.'
     } else { Say '  Skipped. Run this setup again any time to add pictures.' }
   }
 
