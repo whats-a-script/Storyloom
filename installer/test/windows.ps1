@@ -63,19 +63,20 @@ $ollama = Start-Process "$N\runtime\node.exe" -ArgumentList "`"$Repo\installer\t
 Start-Sleep 1
 Set-Location $N
 $env:Path = "$N\runtime;$env:Path"
-$opener = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$N\runtime\open-browser.ps1`"", '-AfterSetup', '-Test' -RedirectStandardOutput "$env:TEMP\opened.txt" -PassThru -WindowStyle Hidden
-# The answers: suggested model, no extra models, a vault inside Storyloom (create it), don't start yet, close.
-[IO.File]::WriteAllText("$env:TEMP\answers.txt", "`r`nn`r`nn`r`n`r`ny`r`nn`r`n`r`n")
+# The answers: suggested model, no extra models, a vault inside Storyloom (create it), start now, close.
+[IO.File]::WriteAllText("$env:TEMP\answers.txt", "`r`nn`r`nn`r`n`r`ny`r`ny`r`n`r`n")
 Set-Content "$env:TEMP\first.cmd" "@call `"$N\Storyloom.cmd`" < `"$env:TEMP\answers.txt`" > `"$env:TEMP\setup.txt`" 2>&1"
-$first = Start-Process "$env:TEMP\first.cmd" -PassThru -WindowStyle Hidden   # -Wait would also wait for the browser opener
+$first = Start-Process "$env:TEMP\first.cmd" -PassThru -WindowStyle Hidden   # -Wait would also wait for Storyloom
 Check 'the first start runs setup to its end' ($first.WaitForExit(60000))
-$out = Get-Content "$env:TEMP\setup.txt" -Raw   # the opener still holds this file, and Get-Content can share it
+$out = Get-Content "$env:TEMP\setup.txt" -Raw   # Storyloom still holds this file, and Get-Content can share it
 $out
 Check 'setup finishes' ($out -match 'All set')
 Check 'setup saved the settings' ((Test-Path "$N\config.json") -and ((Get-Content "$N\config.json" -Raw) -match 'hermes3'))
+Check 'setup starts Storyloom and opens the browser' ($out -match 'Storyloom is running at http://localhost:3000')
+Check 'Storyloom runs after setup' (Up 3000)
+Stop-Storyloom
 Start-Process "$N\Storyloom.cmd" -WorkingDirectory $N
-Check 'Storyloom starts after setup' (Up 3000)
-Check 'the browser opens after setup' ($opener.WaitForExit(15000) -and ((Get-Content "$env:TEMP\opened.txt" -Raw) -match 'http://localhost:3000'))
+Check 'the icon starts Storyloom the next time' (Up 3000)
 Set-Location $Repo; Stop-Storyloom
 
 '--- uninstall'

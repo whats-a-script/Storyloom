@@ -5,8 +5,6 @@ title Storyloom
 cd /d "%~dp0"
 set "PATH=%~dp0runtime;%PATH%"
 if not exist config.json (
-  rem setup.ps1 looks for Storyloom at localhost with a 2 second limit, which Windows misses, so this opens the browser.
-  start "" /min powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0runtime\open-browser.ps1" -AfterSetup
   call setup.bat
   exit /b
 )
