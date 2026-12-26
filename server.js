@@ -15,6 +15,7 @@ import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldP
 import { repeatFilter, writeFresh } from './lib/repeat.js';
 import { findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
+import { cleanFacts, newName, heroNow, withHero, MAX_FACTS, MAX_HERO } from './lib/facts.js';
 import { fit, sendFitted, tokensIn } from './lib/fit.js';
 import { Store, unTurn } from './lib/store.js';
 import { createUpdater } from './lib/updater.js';
@@ -88,7 +89,7 @@ const scans = new ScanJobs({
 scans.kick();
 
 /* ---------- helpers ---------- */
-const pub = e => ({ game: { id: e.id, dir: e.dir, world: e.meta.world, char: e.meta.char, st: e.meta.st, createdAt: e.meta.createdAt, updatedAt: e.meta.updatedAt, parentId: e.meta.parentId || null, branchFrom: e.meta.branchFrom ?? null, approx: !!e.approx }, turns: e.turns, canUndo: store.canUndo(e), recovered: e.recovered || null, pics: Object.fromEntries(store.pics(e)), painting: [...(e.painting || [])], picError: e.picError || null , picCode: !!e.picCode});
+const pub = e => ({ game: { id: e.id, dir: e.dir, world: e.meta.world, char: heroNow(e.meta), st: e.meta.st, createdAt: e.meta.createdAt, updatedAt: e.meta.updatedAt, parentId: e.meta.parentId || null, branchFrom: e.meta.branchFrom ?? null, approx: !!e.approx }, turns: e.turns, canUndo: store.canUndo(e), recovered: e.recovered || null, pics: Object.fromEntries(store.pics(e)), painting: [...(e.painting || [])], picError: e.picError || null , picCode: !!e.picCode});
 const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
 const fail = (res, code, msg) => send(res, code, { error: msg });
 function body(req, limit = 2e6) {
@@ -176,7 +177,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     let j = null; try { j = (await sendFitted(cut => statePrompt(g, action, ev, text, direct, steerOf(e.turns), cut), ai.room?.(800), p => ai.json(p, ac.signal, { whole: true }))).got; } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
     if (ac.signal.aborted) throw stopped();
     const turn = { n, action: action || null, direct: direct || null, keep: !!(direct && keep), ev, text, ch: null, at: Date.now(), ...(resume ? { resumed: true } : {}) };
-    turn.ch = applyState(g, j, n, text, ev); g.st.turn = n;
+    turn.ch = applyState(g, j, n, text, ev, [action, direct].filter(Boolean).join('\n')); g.st.turn = n;
     if (g.st.needGoal) {
       out({ type: 'status', text: 'Goal reached. Choosing the next one…' });
       let next = '';
@@ -223,7 +224,7 @@ function useVersion(e, k) {
 
 // Export story: one Markdown file, a "## Turn N" heading per turn, in order.
 function exportStory(e, { secret = false, from = null, to = null } = {}) {
-  const g = e.meta, lo = from == null || from === '' ? -Infinity : +from, hi = to == null || to === '' ? Infinity : +to;
+  const g = withHero(e.meta), lo = from == null || from === '' ? -Infinity : +from, hi = to == null || to === '' ? Infinity : +to;
   const s = g.st, objective = s.hideObj && !s.ended ? '(secret)' : s.objective;
   let md = `# ${g.world.title}\n\n*${g.char.name}, turns ${Math.max(lo, e.turns[0]?.n ?? 0)} to ${Math.min(hi, e.turns.at(-1)?.n ?? 0)}. Exported ${new Date().toLocaleString()} from Storyloom.*\n\n## Background\n\n${g.world.background}\n\n## Character\n\n**${g.char.name}.** ${g.char.desc}\n\nSkills: ${Object.entries(g.char.skills).map(([k, v]) => `${k} ${v}`).join(', ')}\n\nObjective: ${objective}\n`;
   for (const t of e.turns) {
@@ -340,11 +341,17 @@ function memoryOp(e, b) {
   else if (b.op === 'delEnt') { const k = m.ents.findIndex(x => x.name === b.name); if (k >= 0) m.ents.splice(k, 1); }
   else if (b.op === 'putEnt') {
     const name = cleanName(b.name); if (!name) throw new Error('A note needs a name.');
-    const type = TYPES.includes(b.type) ? b.type : 'character', note = String(b.note || '').trim().slice(0, 300);
+    const type = TYPES.includes(b.type) ? b.type : 'character', note = String(b.note || '').trim().slice(0, 300), facts = Array.isArray(b.facts) ? cleanFacts(b.facts).slice(0, MAX_FACTS) : null;
     const cur = b.old ? m.ents.find(x => x.name === b.old) : null;
     const clash = m.ents.find(x => x.name.toLowerCase() === name.toLowerCase() && x !== cur);
     if (clash) throw new Error(`There is already a note called ${clash.name}.`);
-    if (cur) Object.assign(cur, { name, type, note }); else m.ents.push({ name, type, note, links: [], extra: '', first: s.turn, last: s.turn });
+    if (cur) Object.assign(cur, { name, type, note, ...(facts ? { facts } : {}) }); else m.ents.push({ name, type, note, facts: facts?.length ? facts : cleanFacts([note]), links: [], extra: '', first: s.turn, last: s.turn });
+  } else if (b.op === 'hero') {
+    // Who the hero is now, set by the player. set: from here on only the player changes the name and pronouns.
+    const name = cleanName(b.name).slice(0, 40); if (!name) throw new Error('Your character needs a name.');
+    const was = heroNow(e.meta).name, summary = s.summary;
+    s.hero = { name, pronouns: String(b.pronouns || '').replace(/[^\p{L}\/ ]/gu, '').trim().slice(0, 24), lines: cleanFacts(b.lines).slice(0, MAX_HERO), set: true };
+    if (was !== name && was !== e.meta.char.name) s.summary = newName({ char: { name: was }, st: s }, summary);
   } else if (b.op === 'keepPlaying') { s.ended = null; s.endedKept = true; }
   else if (b.op === 'narrator') s.narrator = normNarrator(b, e.meta.world);
   else if (b.op === 'notes') { s.notes = { mine: String(b.mine ?? s.notes?.mine ?? '').slice(0, 8000), ai: String(b.ai ?? s.notes?.ai ?? '').slice(0, 8000) }; }
@@ -546,7 +553,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (p[2] === 'export' && M === 'GET') {
         const md = exportStory(e, { secret: url.searchParams.get('secret') === '1', from: url.searchParams.get('from'), to: url.searchParams.get('to') });
-        const name = `${e.meta.world.title} - ${e.meta.char.name}.md`.replace(/[\\/:*?"<>|]/g, '');
+        const name = `${e.meta.world.title} - ${heroNow(e.meta).name}.md`.replace(/[\\/:*?"<>|]/g, '');
         res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'no-store' });
         return res.end(md);
       }

@@ -749,7 +749,7 @@ function changesHTML(ch){
   if(!ch)return'';const b=[];
   ch.add?.forEach(x=>b.push(`<span class="gain">+ ${esc(x)}</span>`));ch.rem?.forEach(x=>b.push(`<span class="loss">− ${esc(x)}</span>`));
   if(ch.hp)b.push(`<span class="${ch.hp>0?'gain':'loss'}">Health ${ch.hp>0?'+':''}${ch.hp}</span>`);
-  if(ch.key)b.push(`<span>Key event logged</span>`);ch.ents?.forEach(x=>b.push(`<span>New note: ${esc(x)}</span>`));
+  if(ch.heroName)b.push(`<span>Now called ${esc(ch.heroName)}</span>`);ch.hero?.forEach(x=>b.push(`<span>Now true of you: ${esc(x)}</span>`));ch.gone?.forEach(x=>b.push(`<span>No longer true: ${esc(x)}</span>`));if(ch.key)b.push(`<span>Key event logged</span>`);ch.ents?.forEach(x=>b.push(`<span>New note: ${esc(x)}</span>`));
   ch.tracked?.forEach(x=>b.push(`<span>${esc(x.name)}: ${esc(String(x.from))} → ${esc(String(x.to))}</span>`));
   ch.skills?.forEach(x=>b.push(`<span class="${x.delta>0?'gain':'loss'}">${esc(x.skill)} ${x.delta>0?'+':''}${x.delta}</span>`));
   if(ch.goal)b.push(`<span><b>Goal ${ch.goal.count} reached:</b> ${esc(ch.goal.done)}</span>`,`<span>${game?.st.hideObj?'A new secret goal begins.':'Next goal: '+esc(ch.goal.next||game?.st.objective||'')}</span>`);
@@ -925,7 +925,7 @@ function renderPanel(){
   if(!game)return;const c=game.char,s=game.st,V=statsV(game);
   $('#tChar').setAttribute('aria-selected',panelTab==='char');$('#tMem').setAttribute('aria-selected',panelTab==='mem');
   if(panelTab==='char'){
-    $('#pBody').innerHTML=`<div><button class="chip modechip" id="modeChip" title="Change in Edit stats">${V.rolls&&V.skills.length?`RPG mode · d${V.die}`:'Story mode'}</button><h3 style="font-size:24px">${esc(c.name)}</h3><p class="muted" style="margin:4px 0 0">${esc(c.desc)}</p></div>
+    $('#pBody').innerHTML=`<div><button class="chip modechip" id="modeChip" title="Change in Edit stats">${V.rolls&&V.skills.length?`RPG mode · d${V.die}`:'Story mode'}</button><h3 style="font-size:24px">${esc(c.name)}</h3>${c.pronouns?`<p class="small muted" style="margin:2px 0 0">${esc(c.pronouns)}</p>`:''}<p class="muted" style="margin:4px 0 8px">${esc(c.desc)}</p><button class="btn sm" id="editHero">Edit character</button></div>
     ${V.health?`<div><div class="row" style="justify-content:space-between"><h3 style="margin:0">Health</h3><b>${s.health} / 10</b></div><div class="hp" style="margin-top:8px"><i style="width:${s.health*10}%"></i></div></div>`:''}
     <div><div class="row" style="justify-content:space-between"><h3 style="margin:0">Skills</h3><button class="btn sm" id="editStats">Edit stats</button></div>${V.rolls&&V.skills.length?'':`<p class="small muted" style="margin:6px 0">Story mode: no dice rolls. Skills still shape what the storyteller writes.</p>`}<div class="skills">${V.skills.map(([k,v])=>`<div class="sk"><div><div class="nm">${esc(k)}</div><div class="lv">${v} · ${LABELS[v]}${V.rolls?` · ${sgn((v-1)*2)}`:''}</div></div>${pips(v)}</div>`).join('')}</div>${V.rolls&&V.skills.length?`<p class="small muted" style="margin:6px 0 0">Checks roll a d${V.die} plus the skill's modifier against a target number.</p>`:''}</div>
     <div><h3>Inventory</h3>${s.inv.length?`<div class="chips">${s.inv.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`:'<p class="muted small" style="margin:0">Empty</p>'}</div>
@@ -956,6 +956,7 @@ function renderPanel(){
 $('#pBody').addEventListener('click',e=>{
   const k=e.target.closest('[data-key]'),d=e.target.closest('[data-del]'),ed=e.target.closest('[data-edit]'),pl=e.target.closest('[data-plot]');
   if(pl)return mem({op:'plotDel',id:pl.dataset.plot});
+  if(e.target.closest('#editHero'))return editHero();
   if(e.target.closest('#editStats')||e.target.closest('#modeChip'))return statsBox();
   if(e.target.id==='goalsOn')return mem({op:'goals',on:e.target.checked});
   if(e.target.closest('#objOffBtn'))return confirmBox('Play without an objective?','The story becomes free play: it follows your lead and never ends on a win. You can add the objective back any time.','Play without one',()=>mem({op:'objMode',mode:'none'}));
@@ -965,10 +966,16 @@ $('#pBody').addEventListener('click',e=>{
   if(k)return mem({op:'key',n:+k.dataset.key,on:k.dataset.on==='1'});
   if(d)return confirmBox(`Forget ${d.dataset.del}?`,'Its note moves to a hidden removed folder inside this story, so nothing is lost for good.','Forget',()=>mem({op:'delEnt',name:d.dataset.del}));
 });
+// Who the player's character is now. The storyteller reads this every turn, and it wins over the world's own text.
+function editHero(){
+  const c=game.char,h=game.st.hero||{},P=['','she/her','he/him','they/them'],own=c.pronouns&&!P.includes(c.pronouns),lines=h.lines||(c.desc.match(/[^.!?]+(?:[.!?]+["'\u201d\u2019)]*|$)/g)||[]).map(x=>x.trim()).filter(Boolean);
+  modal(`<h2>Edit character</h2><p class="small muted" style="margin:0">Who your character is now. The storyteller reads this every turn and follows it over the world's own text. Lasting changes in the story are added here by themselves; correct anything it got wrong.</p><div><label for="hName">Name</label><input type="text" id="hName" maxlength="40" value="${esc(c.name)}"></div><div><label for="hPro">Pronouns</label><select id="hPro">${(own?[...P,c.pronouns]:P).map(p=>`<option value="${esc(p)}" ${p===(c.pronouns||'')?'selected':''}>${p?esc(p):'Not set'}</option>`).join('')}</select></div><div><label for="hLines">True about them now, one thing on each line</label><textarea id="hLines" rows="8" placeholder="For example: has a scar over the left eye">${esc(lines.join('\n'))}</textarea></div><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="hSave">Save</button></div>`);
+  $('#hSave').onclick=async()=>{const n=$('#hName').value.trim();if(!n){$('#hName').focus();return}const pr=$('#hPro').value,ls=$('#hLines').value.split('\n').map(x=>x.trim()).filter(Boolean);closeModal();await mem({op:'hero',name:n,pronouns:pr,lines:ls})};
+}
 function editNote(name){
   const e=name?game.st.mem.ents.find(x=>x.name===name):{name:'',type:'character',note:''};if(!e)return;
-  modal(`<h2>${name?'Edit note':'Add a note'}</h2><div><label for="nName">Name</label><input type="text" id="nName" maxlength="60" value="${esc(e.name)}"></div><div><label for="nType">Type</label><select id="nType">${TYPES.map(t=>`<option value="${t}" ${t===e.type?'selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></div><div><label for="nNote">Note</label><textarea id="nNote" rows="4" maxlength="300">${esc(e.note)}</textarea></div><p class="small muted" style="margin:0">For longer notes, open this one in Obsidian. Anything you add under your own headings there is kept and read by the storyteller.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="nSave">Save</button></div>`);
-  $('#nSave').onclick=async()=>{const n=$('#nName').value.trim();if(!n){$('#nName').focus();return}closeModal();await mem({op:'putEnt',old:name,name:n,type:$('#nType').value,note:$('#nNote').value})};
+  modal(`<h2>${name?'Edit note':'Add a note'}</h2><div><label for="nName">Name</label><input type="text" id="nName" maxlength="60" value="${esc(e.name)}"></div><div><label for="nType">Type</label><select id="nType">${TYPES.map(t=>`<option value="${t}" ${t===e.type?'selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></div><div><label for="nNote">Where things stand now</label><textarea id="nNote" rows="4" maxlength="300">${esc(e.note)}</textarea></div><div><label for="nFacts">Always true, one fact on each line</label><textarea id="nFacts" rows="5" placeholder="For example: has only one eye, the left">${esc((e.facts||[]).join('\n'))}</textarea><p class="small muted" style="margin:4px 0 0">The storyteller never changes these. If it got one wrong, or the story changed it, correct it here.</p></div><p class="small muted" style="margin:0">For longer notes, open this one in Obsidian. Anything you add under your own headings there is kept and read by the storyteller.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="nSave">Save</button></div>`);
+  $('#nSave').onclick=async()=>{const n=$('#nName').value.trim();if(!n){$('#nName').focus();return}const nt=$('#nNote').value,fc=$('#nFacts').value.split('\n').map(x=>x.trim()).filter(Boolean);closeModal();await mem({op:'putEnt',old:name,name:n,type:$('#nType').value,note:nt,...(fc.length||e.facts?{facts:fc}:{})})};
 }
 
 /* ---------- narrator ---------- */
