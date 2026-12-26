@@ -390,6 +390,7 @@ AI models use a lot of memory, storage, power and processing, and can make a com
 STORYLOOM IS PROVIDED “AS IS” AND “AS AVAILABLE”, WITH ALL FAULTS. TO THE FULLEST EXTENT THE LAW ALLOWS, WE DISCLAIM ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. We don’t promise that Storyloom will be uninterrupted, secure or free of errors, that AI-made content will be accurate or suitable, or that your stories and files will never be lost. We have no duty to provide support or updates.
 10. Your risk and release of claims
 YOU USE STORYLOOM VOLUNTARILY AND AT YOUR OWN RISK. You understand the risks include upsetting or inaccurate AI-made content, loss of data, software conflicts, heavy use of your computer and problems caused by other companies’ software.
+Please note that we are not responsible for the use or misuse of Storyloom.
 TO THE FULLEST EXTENT THE LAW ALLOWS, YOU RELEASE AND WAIVE ALL CLAIMS AGAINST [LEGAL NAME], AND ANYONE WHO HELPED MAKE OR DISTRIBUTE STORYLOOM, THAT ARISE FROM YOUR USE OF STORYLOOM OR ITS AI-MADE CONTENT. THIS INCLUDES CLAIMS BASED ON OUR ORDINARY NEGLIGENCE.
 11. Limit of Liability
 TO THE FULLEST EXTENT THE LAW ALLOWS, WE ARE NOT LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, OR FOR LOST DATA, LOST PROFITS, DEVICE DAMAGE OR EMOTIONAL DISTRESS, ARISING FROM STORYLOOM. OUR TOTAL LIABILITY FOR ALL CLAIMS WILL NOT EXCEED US $50. This applies whatever the legal theory, and even if we were told the damage was possible.
