@@ -2,6 +2,13 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v35
+- **Changes in the story now stick:** when your character changes for good (a new body, name, pregnancy, scar or job), Storyloom writes it down and the storyteller follows it from then on. Before, every turn was told the character as the world file first described them, so the storyteller kept going back to that.
+- **Edit character:** a new button in the character panel sets your character's name, pronouns and what is true about them now. It wins over the world's own text and works for stories you have already started.
+- **Facts about people, places and items last:** each note now keeps a list of facts that stays until the story really changes them. Before, the note was rewritten every turn and earlier facts were lost. You can see and edit the list in the Memory panel and in Obsidian.
+- **You can see what changed:** new facts about your character, and facts that are no longer true, are listed under the turn.
+- Fixed: a character called by first name or nickname was not recognized, so the storyteller did not get their note and could start a second one.
+
 ## v34
 - **Long turns no longer make the storyteller forget:** when a turn was longer than the model can read at once, Ollama left out the beginning without saying so: the world's rules, your character and the story's memory. Storyloom now measures every turn first and leaves out the least important memory until it fits. Rules, character, storyteller notes and this turn's direction are always sent in full.
 - **A direction that is too long is caught before the turn starts:** Storyloom says about how many words fit, and **Edit it first** puts your text back in the boxes so nothing is lost.

@@ -239,8 +239,6 @@ If the Storyloom folder syncs between computers (OneDrive, for example), each PC
 The objective starts secret: the storyteller knows it and leaves clues, and you find it as you play. The setup screen has a box to show it from the start instead, and the character panel has **Reveal objective** if you want to see it mid-story. It shows once the story ends either way. On your Obsidian Home note it reads "secret" until you reveal it. A world file can set `hide_objective: false` to show it by default. The objective is still written in the world file itself, so skip that section if you don't want spoilers.
 
 ## Directing the story
-Directions have no fixed word limit, and line breaks are kept, so you can write out a whole scene or a list of what should happen. A very long direction leaves less room for the story's memory that turn. If it can't fit at all, Storyloom says about how many words do before anything is written, and **Edit it first** gives you your text back. With the usual settings (`numCtx` 8192) that is roughly 3,000 words or more; on a PC without a graphics card (6144) it is less.
-
 
 You can act, steer the story, or both in the same turn.
 
@@ -248,6 +246,8 @@ You can act, steer the story, or both in the same turn.
 - **Direct the story:** press **Direct the story** above the action box and write what should happen next, out of character, for example "a storm hits and the bridge collapses". The storyteller makes it happen with no roll. Leave the action box empty to only direct, fill in both, or write a direction and pick a suggested action. Hiding the box keeps what you wrote for your next turn.
 - **Standing directions:** tick "Keep this as a standing direction" and the storyteller follows it every turn until you remove it, for example "the innkeeper is secretly a spy". They're listed in the Memory panel, where you can add or remove them, and on the story's Home note in Obsidian.
 - Directions show in the story as dashed bubbles, are marked in the event log, and are written into the session log in your vault as "Player direction".
+
+Directions have no fixed word limit, and line breaks are kept, so you can write out a whole scene or a list of what should happen. A very long direction leaves less room for the story's memory that turn. If it can't fit at all, Storyloom says about how many words do before anything is written, and **Edit it first** gives you your text back. With the usual settings (`numCtx` 8192) that is roughly 3,000 words or more; on a PC without a graphics card (6144) it is less.
 
 ## Scene pictures (optional)
 
@@ -299,6 +299,13 @@ If you want nicer voices later, a local voice engine like Piper could be added. 
 - **Your edits count.** Change a note's text, add your own sections (like `## Appearance`), create a new note in `Places`, or delete a note to make the game forget it. Storyloom picks up the change within a second of you saving. Edits made while Storyloom is closed are picked up the next time it opens.
 - `Home`, `Memory`, the `Turns` notes and the `Log` notes are rebuilt each turn (edit a turn's text in Storyloom with Storyteller mode). Edit the objective in Home's properties, and change an event's line in a Log note or add `· key event` to its heading to keep it for good.
 
+### Changes that stick
+
+- **Your character:** the character panel shows who your character is now. When something about them changes for good, such as a new body, a pregnancy, a scar or a job, Storyloom adds it by itself, crosses out what it replaced and lists both under the turn. A new name counts when you type it yourself.
+- **Edit character** sets the name, pronouns and what is true about them now, one thing on each line. The storyteller reads it every turn, near the end of what it is told, and follows it over the world's own text, the summary and earlier turns. Once you have saved it, only you change the name and pronouns. Use it once for a story from before v35 whose character has changed. You can also edit the list in your character's note in Obsidian.
+- **People, places, items and groups** have a line about where things stand now, which changes as the story moves, and a list of facts that stays until the story changes them. Both can be edited in the Memory panel or in Obsidian.
+- The AI can still miss a change or note a wrong one. Check the list under the turn, and correct it in the editor.
+
 ## The save plan
 
 Storyloom is built so a crash, a closed window or a power cut can't lose your story.
@@ -329,6 +336,7 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 
 - `server.js`: the local server
 - `lib/engine.js`: rules, prompts, dice and memory paging
+- `lib/facts.js`: what is true about the hero and everything in the story
 - `lib/fit.js`: keeps each turn within what the model can read at once
 - `lib/notes.js`: writes the Obsidian notes and reads your edits
 - `lib/store.js`: saving, backups, recovery and live file watching
