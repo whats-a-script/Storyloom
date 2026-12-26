@@ -494,7 +494,7 @@ function scene(look,seed){
 }
 
 /* ---------- state ---------- */
-let pics={},painting=[],picError=null,narrs={},info={},worldErrors=[],worldsFolder='',worlds=[],ideas=[],games=[],game=null,turns=[],canUndo=false,busy=false,draftW=null,draftC=null,pickIdx=0,panelTab='char',lastErr=null,pendingAction=null;
+let pics={},painting=[],picError=null,picCode=false,narrs={},info={},worldErrors=[],worldsFolder='',worlds=[],ideas=[],games=[],game=null,turns=[],canUndo=false,busy=false,draftW=null,draftC=null,pickIdx=0,panelTab='char',lastErr=null,errLong=false,turnNote='',pendingAction=null;
 function show(v){for(const id of['start','load','home','setup','play'])$('#'+id).hidden=id!==v;window.scrollTo(0,0);if(typeof updateBg==='function')updateBg()}
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(t).toLocaleDateString()};
 function errBox(msg){modal(`<h2>Something went wrong</h2><p style="margin:0">${esc(msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-close>OK</button></div>`)}
@@ -714,7 +714,7 @@ $('#begin').onclick=async()=>{
 };
 
 /* ---------- play ---------- */
-function take(r){game=r.game;turns=r.turns;canUndo=r.canUndo;pics=r.pics||{};painting=r.painting||[];picError=r.picError||null;if(r.recovered)setTimeout(()=>errBox('Storyloom recovered this story: '+r.recovered+'.'),300)}
+function take(r){game=r.game;turns=r.turns;canUndo=r.canUndo;pics=r.pics||{};painting=r.painting||[];picError=r.picError||null;picCode=!!r.picCode;if(r.recovered)setTimeout(()=>errBox('Storyloom recovered this story: '+r.recovered+'.'),300)}
 // One turn is written at a time. Its own story just opens again; another story has to wait.
 function stillWriting(id){
   if(!busy)return false;
@@ -729,7 +729,7 @@ async function openGame(id){
 function enterPlay(){
   const w=game.world;
   $('#play').style.setProperty('--w',w.look.acc);$('#pScene').innerHTML=scene(w.look,w.title);$('#pTitle').textContent=w.title;
-  lastErr=null;pendingAction=null;viewN=null;showAll=false;verView={};secretOpen={};$('#act').value='';$('#dir').value='';$('#dirKeep').checked=false;$('#dirBox').hidden=true;$('#dirTog').textContent='Direct the story';
+  lastErr=null;turnNote='';pendingAction=null;viewN=null;showAll=false;verView={};secretOpen={};$('#act').value='';$('#dir').value='';$('#dirKeep').checked=false;$('#dirBox').hidden=true;$('#dirTog').textContent='Direct the story';
   show('play');renderFeed();renderPanel();wide()&&openPanel(panelTab);toBottom();
 }
 const wide=()=>matchMedia('(min-width:1000px)').matches;
@@ -749,7 +749,7 @@ function changesHTML(ch){
   if(!ch)return'';const b=[];
   ch.add?.forEach(x=>b.push(`<span class="gain">+ ${esc(x)}</span>`));ch.rem?.forEach(x=>b.push(`<span class="loss">− ${esc(x)}</span>`));
   if(ch.hp)b.push(`<span class="${ch.hp>0?'gain':'loss'}">Health ${ch.hp>0?'+':''}${ch.hp}</span>`);
-  if(ch.key)b.push(`<span>Key event logged</span>`);ch.ents?.forEach(x=>b.push(`<span>New note: ${esc(x)}</span>`));
+  if(ch.heroName)b.push(`<span>Now called ${esc(ch.heroName)}</span>`);ch.hero?.forEach(x=>b.push(`<span>Now true of you: ${esc(x)}</span>`));ch.gone?.forEach(x=>b.push(`<span>No longer true: ${esc(x)}</span>`));if(ch.key)b.push(`<span>Key event logged</span>`);ch.ents?.forEach(x=>b.push(`<span>New note: ${esc(x)}</span>`));
   ch.tracked?.forEach(x=>b.push(`<span>${esc(x.name)}: ${esc(String(x.from))} → ${esc(String(x.to))}</span>`));
   ch.skills?.forEach(x=>b.push(`<span class="${x.delta>0?'gain':'loss'}">${esc(x.skill)} ${x.delta>0?'+':''}${x.delta}</span>`));
   if(ch.goal)b.push(`<span><b>Goal ${ch.goal.count} reached:</b> ${esc(ch.goal.done)}</span>`,`<span>${game?.st.hideObj?'A new secret goal begins.':'Next goal: '+esc(ch.goal.next||game?.st.objective||'')}</span>`);
@@ -795,13 +795,16 @@ function renderFeed(){
     h+=shown.map(t=>`<div class="turn" style="display:grid;gap:10px">${turnHTML(t)}</div>`).join('');
     h+=`<div id="pending" style="display:grid;gap:10px"></div>`;
     if(s.ended)h+=`<div class="icard ended"><h2>${s.ended==='victory'?'Victory':'Defeat'}</h2><p class="muted">${esc(s.ended==='victory'?w.victory:w.defeat)}</p><div class="row" style="justify-content:center"><button class="btn" id="keepOn">Keep playing</button><button class="btn pri" id="newAdv">New adventure</button></div></div>`;
-    if(picError&&!lastErr)h+=`<p class="small muted" style="margin:0">Picture skipped: ${esc(picError)}</p>`;
-    if(lastErr)h+=`<div class="err">${esc(lastErr)} <div class="row" style="margin-top:8px"><button class="btn sm pri" id="errRetry">Try again</button></div></div>`;
+    if(picError&&!lastErr)h+=`<p class="small muted" style="margin:0">Picture skipped: ${esc(picError)}</p>${picCode?'<div class="row"><button class="btn sm" id="luNew">Enter a new code</button></div>':''}`;
+    if(turnNote&&!lastErr)h+=`<p class="small muted" style="margin:0">${esc(turnNote)}</p>`;
+    if(lastErr)h+=`<div class="err">${esc(lastErr)} <div class="row" style="margin-top:8px"><button class="btn sm pri" id="errRetry">Try again</button>${errLong&&pendingAction&&!pendingAction.regen?'<button class="btn sm" id="errEdit">Edit it first</button>':''}</div></div>`;
   }
   $('#feed').innerHTML=h;
   $('#showAll')&&($('#showAll').onclick=()=>{showAll=true;renderFeed()});
   $('#keepOn')&&($('#keepOn').onclick=()=>mem({op:'keepPlaying'}));
   $('#newAdv')&&($('#newAdv').onclick=()=>{show('home');reload()});
+  $('#luNew')&&($('#luNew').onclick=()=>{openMenu(true);$('#picApp').scrollIntoView({block:'center'})});
+  $('#errEdit')&&($('#errEdit').onclick=()=>{const a=pendingAction||{};$('#act').value=a.action||'';$('#dir').value=a.direct||'';$('#dirKeep').checked=!!a.keep;setDir(!!a.direct);lastErr=null;errLong=false;renderFeed();$(a.direct?'#dir':'#act').focus()});
   $('#errRetry')&&($('#errRetry').onclick=()=>{const a=pendingAction||{};lastErr=null;a.regen?regenTurn(a.body):runTurn(a.action,a.direct,a.keep)});
   renderComposer();
   $('#pSub').textContent=[game.char.name,s.location,s.time,view?`turn ${view.n} of ${N}`:'turn '+s.turn].filter(Boolean).join(' · ');
@@ -845,7 +848,7 @@ const toBottom=()=>window.scrollTo({top:document.documentElement.scrollHeight,be
 async function streamTurn(path,body,{action,direct,keep,status}){
   if(busy||!game)return;
   if(TTS.ok)speechSynthesis.cancel();
-  const g=game;busy=true;lastErr=null;viewN=null;renderFeed();
+  const g=game;busy=true;lastErr=null;errLong=false;turnNote='';viewN=null;renderFeed();
   $('#pending').innerHTML=`${dirHTML(direct,keep)}${action?`<div class="you">${esc(action)}</div>`:''}<div id="pCheck"></div><div class="narr" id="pNarr"></div><div class="status" id="pStat"><span class="spin"></span><span>${status}</span></div>`;
   toBottom();
   let done=false,cancelled=false;abortCtl=new AbortController();
@@ -863,8 +866,8 @@ async function streamTurn(path,body,{action,direct,keep,status}){
         if(d.type==='status'){const s=$('#pStat span:last-child');if(s)s.textContent=d.text}
         else if(d.type==='judge'){$('#pCheck').innerHTML=checkHTML(d.ev);const dd=$('#pCheck .die');if(dd&&!matchMedia('(prefers-reduced-motion:reduce)').matches){for(let k=0;k<7;k++){dd.innerHTML=die(1+((k*7+d.ev.roll)%(d.ev.die||6)),d.ev.die||6);await sleep(70)}dd.innerHTML=die(d.ev.roll)}}
         else if(d.type==='text'){const stick=nearBottom();$('#pNarr').innerHTML=paras(d.text);if(stick)window.scrollTo(0,document.documentElement.scrollHeight)}
-        else if(d.type==='done'){take(d);done=true;pendingAction=null;verView={};speak(turns.at(-1)?.text)}
-        else if(d.type==='error'){if(d.cancelled)cancelled=true;throw new Error(d.message)}
+        else if(d.type==='done'){take(d);turnNote=d.note||'';done=true;pendingAction=null;verView={};speak(turns.at(-1)?.text)}
+        else if(d.type==='error'){errLong=!!d.long;if(d.cancelled)cancelled=true;throw new Error(d.message)}
       }
     }
     if(!done)throw new Error('The connection to Storyloom dropped before the turn finished. Nothing was saved for this turn.');
@@ -922,7 +925,7 @@ function renderPanel(){
   if(!game)return;const c=game.char,s=game.st,V=statsV(game);
   $('#tChar').setAttribute('aria-selected',panelTab==='char');$('#tMem').setAttribute('aria-selected',panelTab==='mem');
   if(panelTab==='char'){
-    $('#pBody').innerHTML=`<div><button class="chip modechip" id="modeChip" title="Change in Edit stats">${V.rolls&&V.skills.length?`RPG mode · d${V.die}`:'Story mode'}</button><h3 style="font-size:24px">${esc(c.name)}</h3><p class="muted" style="margin:4px 0 0">${esc(c.desc)}</p></div>
+    $('#pBody').innerHTML=`<div><button class="chip modechip" id="modeChip" title="Change in Edit stats">${V.rolls&&V.skills.length?`RPG mode · d${V.die}`:'Story mode'}</button><h3 style="font-size:24px">${esc(c.name)}</h3>${c.pronouns?`<p class="small muted" style="margin:2px 0 0">${esc(c.pronouns)}</p>`:''}<p class="muted" style="margin:4px 0 8px">${esc(c.desc)}</p><button class="btn sm" id="editHero">Edit character</button></div>
     ${V.health?`<div><div class="row" style="justify-content:space-between"><h3 style="margin:0">Health</h3><b>${s.health} / 10</b></div><div class="hp" style="margin-top:8px"><i style="width:${s.health*10}%"></i></div></div>`:''}
     <div><div class="row" style="justify-content:space-between"><h3 style="margin:0">Skills</h3><button class="btn sm" id="editStats">Edit stats</button></div>${V.rolls&&V.skills.length?'':`<p class="small muted" style="margin:6px 0">Story mode: no dice rolls. Skills still shape what the storyteller writes.</p>`}<div class="skills">${V.skills.map(([k,v])=>`<div class="sk"><div><div class="nm">${esc(k)}</div><div class="lv">${v} · ${LABELS[v]}${V.rolls?` · ${sgn((v-1)*2)}`:''}</div></div>${pips(v)}</div>`).join('')}</div>${V.rolls&&V.skills.length?`<p class="small muted" style="margin:6px 0 0">Checks roll a d${V.die} plus the skill's modifier against a target number.</p>`:''}</div>
     <div><h3>Inventory</h3>${s.inv.length?`<div class="chips">${s.inv.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`:'<p class="muted small" style="margin:0">Empty</p>'}</div>
@@ -953,6 +956,7 @@ function renderPanel(){
 $('#pBody').addEventListener('click',e=>{
   const k=e.target.closest('[data-key]'),d=e.target.closest('[data-del]'),ed=e.target.closest('[data-edit]'),pl=e.target.closest('[data-plot]');
   if(pl)return mem({op:'plotDel',id:pl.dataset.plot});
+  if(e.target.closest('#editHero'))return editHero();
   if(e.target.closest('#editStats')||e.target.closest('#modeChip'))return statsBox();
   if(e.target.id==='goalsOn')return mem({op:'goals',on:e.target.checked});
   if(e.target.closest('#objOffBtn'))return confirmBox('Play without an objective?','The story becomes free play: it follows your lead and never ends on a win. You can add the objective back any time.','Play without one',()=>mem({op:'objMode',mode:'none'}));
@@ -962,10 +966,16 @@ $('#pBody').addEventListener('click',e=>{
   if(k)return mem({op:'key',n:+k.dataset.key,on:k.dataset.on==='1'});
   if(d)return confirmBox(`Forget ${d.dataset.del}?`,'Its note moves to a hidden removed folder inside this story, so nothing is lost for good.','Forget',()=>mem({op:'delEnt',name:d.dataset.del}));
 });
+// Who the player's character is now. The storyteller reads this every turn, and it wins over the world's own text.
+function editHero(){
+  const c=game.char,h=game.st.hero||{},P=['','she/her','he/him','they/them'],own=c.pronouns&&!P.includes(c.pronouns),lines=h.lines||(c.desc.match(/[^.!?]+(?:[.!?]+["'\u201d\u2019)]*|$)/g)||[]).map(x=>x.trim()).filter(Boolean);
+  modal(`<h2>Edit character</h2><p class="small muted" style="margin:0">Who your character is now. The storyteller reads this every turn and follows it over the world's own text. Lasting changes in the story are added here by themselves; correct anything it got wrong.</p><div><label for="hName">Name</label><input type="text" id="hName" maxlength="40" value="${esc(c.name)}"></div><div><label for="hPro">Pronouns</label><select id="hPro">${(own?[...P,c.pronouns]:P).map(p=>`<option value="${esc(p)}" ${p===(c.pronouns||'')?'selected':''}>${p?esc(p):'Not set'}</option>`).join('')}</select></div><div><label for="hLines">True about them now, one thing on each line</label><textarea id="hLines" rows="8" placeholder="For example: has a scar over the left eye">${esc(lines.join('\n'))}</textarea></div><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="hSave">Save</button></div>`);
+  $('#hSave').onclick=async()=>{const n=$('#hName').value.trim();if(!n){$('#hName').focus();return}const pr=$('#hPro').value,ls=$('#hLines').value.split('\n').map(x=>x.trim()).filter(Boolean);closeModal();await mem({op:'hero',name:n,pronouns:pr,lines:ls})};
+}
 function editNote(name){
   const e=name?game.st.mem.ents.find(x=>x.name===name):{name:'',type:'character',note:''};if(!e)return;
-  modal(`<h2>${name?'Edit note':'Add a note'}</h2><div><label for="nName">Name</label><input type="text" id="nName" maxlength="60" value="${esc(e.name)}"></div><div><label for="nType">Type</label><select id="nType">${TYPES.map(t=>`<option value="${t}" ${t===e.type?'selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></div><div><label for="nNote">Note</label><textarea id="nNote" rows="4" maxlength="300">${esc(e.note)}</textarea></div><p class="small muted" style="margin:0">For longer notes, open this one in Obsidian. Anything you add under your own headings there is kept and read by the storyteller.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="nSave">Save</button></div>`);
-  $('#nSave').onclick=async()=>{const n=$('#nName').value.trim();if(!n){$('#nName').focus();return}closeModal();await mem({op:'putEnt',old:name,name:n,type:$('#nType').value,note:$('#nNote').value})};
+  modal(`<h2>${name?'Edit note':'Add a note'}</h2><div><label for="nName">Name</label><input type="text" id="nName" maxlength="60" value="${esc(e.name)}"></div><div><label for="nType">Type</label><select id="nType">${TYPES.map(t=>`<option value="${t}" ${t===e.type?'selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></div><div><label for="nNote">Where things stand now</label><textarea id="nNote" rows="4" maxlength="300">${esc(e.note)}</textarea></div><div><label for="nFacts">Always true, one fact on each line</label><textarea id="nFacts" rows="5" placeholder="For example: has only one eye, the left">${esc((e.facts||[]).join('\n'))}</textarea><p class="small muted" style="margin:4px 0 0">The storyteller never changes these. If it got one wrong, or the story changed it, correct it here.</p></div><p class="small muted" style="margin:0">For longer notes, open this one in Obsidian. Anything you add under your own headings there is kept and read by the storyteller.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="nSave">Save</button></div>`);
+  $('#nSave').onclick=async()=>{const n=$('#nName').value.trim();if(!n){$('#nName').focus();return}const nt=$('#nNote').value,fc=$('#nFacts').value.split('\n').map(x=>x.trim()).filter(Boolean);closeModal();await mem({op:'putEnt',old:name,name:n,type:$('#nType').value,note:nt,...(fc.length||e.facts?{facts:fc}:{})})};
 }
 
 /* ---------- narrator ---------- */
@@ -1087,19 +1097,24 @@ function confirmBox(title,body,okText,fn){modal(`<h2>${esc(title)}</h2><p class=
 const picApp=()=>info.images?.app||'Locally Uncensored';
 function picAppHTML(){
   const im=info.images||{},lu=im.backend==='lu';
-  return`<div class="icard" style="padding:12px;margin-top:8px;display:grid;gap:8px"><b class="small">${lu?'Drawn by Locally Uncensored':im.enabled?'Draw with Locally Uncensored instead':'Connect Locally Uncensored'}</b>
-  ${lu&&im.luModels?.length?`<div><label for="luM">Image model</label><select id="luM">${im.luModels.map(m=>`<option value="${esc(m.id)}" ${m.id===im.model?'selected':''}>${esc(m.name)}</option>`).join('')}</select></div>`
-  :`${lu?`<span class="small">${esc(im.note||'')}.</span>`:''}<ol class="small" style="margin:0;padding-left:20px;display:grid;gap:4px"><li>Open LU, the free <a href="https://locallyuncensored.com" target="_blank" rel="noopener">Locally Uncensored</a> app, and install an image model there.</li><li>In LU's Settings, under Voice &amp; Remote, Remote Access, Permissions, turn on <b>Create</b>. Storyloom needs none of the others.</li><li>In LU's sidebar open <b>Remote</b>, press <b>Dispatch</b> and pick <b>LAN</b>.</li><li>Type the six-digit code it shows here.</li></ol>
-  <div class="row"><input type="text" id="luC" inputmode="numeric" autocomplete="off" maxlength="7" aria-label="Six-digit code from LU" placeholder="Six-digit code" style="width:10em"><button class="btn sm pri" id="luGo">Pair</button></div>
-  <span class="small muted">LU ends a pairing after an hour without use, after a day, and when LU or Storyloom restarts. Then it takes a new code. While Remote is on, other devices on your network can reach LU's code page.</span>`}
+  const clear='<button class="btn sm" id="luClear">Clear the code</button>';
+  return`<div class="icard" id="picApp" style="padding:12px;margin-top:8px;display:grid;gap:8px"><b class="small">${lu?'Drawn by Locally Uncensored':im.enabled?'Draw with Locally Uncensored instead':'Connect Locally Uncensored'}</b>
+  ${lu&&im.luModels?.length?`<div><label for="luM">Image model</label><select id="luM">${im.luModels.map(m=>`<option value="${esc(m.id)}" ${m.id===im.model?'selected':''}>${esc(m.name)}</option>`).join('')}</select></div><div class="row"><span class="small">Connected. Storyloom remembers this and keeps the connection open.</span>${clear}</div>`
+  :`${lu?`<span class="small"><b>${esc(im.note||'')}.</b>${im.paired?' Storyloom still has its connection and goes on using it once LU is ready. If LU was closed or its Remote restarted, clear the code and enter the new one.':''}</span>`:''}<ol class="small" style="margin:0;padding-left:20px;display:grid;gap:4px"><li>Open LU, the free <a href="https://locallyuncensored.com" target="_blank" rel="noopener">Locally Uncensored</a> app, and install an image model there.</li><li>In LU's Settings, under Voice &amp; Remote, Remote Access, Permissions, turn on <b>Create</b>. Storyloom needs none of the others.</li><li>In LU's sidebar open <b>Remote</b>, press <b>Dispatch</b> and pick <b>LAN</b>.</li><li>Type the six-digit code it shows here.</li></ol>
+  <div class="row"><input type="text" id="luC" inputmode="numeric" autocomplete="off" maxlength="7" aria-label="Six-digit code from LU" placeholder="Six-digit code" style="width:10em"><button class="btn sm pri" id="luGo">Pair</button>${lu?clear:''}</div>
+  <span class="small muted">You type the code once. LU itself asks for a new one after a day, when LU or its Remote restarts, and when Storyloom has been closed for a while (20 minutes to an hour). While Remote is on, other devices on your network can reach LU's code page.</span>`}
   <span class="small" id="luS" role="status"></span>${im.canLeave?'<div class="row"><button class="btn sm" id="luOff">Go back to the other image app</button></div>':''}</div>`}
 function wirePicApp(){
   const st=t=>{const s=$('#luS');if(s)s.textContent=t};
   const go=async(b,body,wait)=>{b.disabled=true;st(wait);try{info.images=(await api('/api/pictures/app',{method:'POST',body})).images;if(b.isConnected&&!$('#modal').hidden){openMenu(menuStory);$('#luS')?.scrollIntoView({block:'center'});st(info.images.ok?'Ready. Press Test pictures to see one.':info.images.note+'.')}}catch(e){st(e.message);b.disabled=false}};
   if($('#luGo')){$('#luGo').onclick=()=>go($('#luGo'),{app:'lu',code:$('#luC').value},'Pairing…');$('#luC').onkeydown=e=>{if(e.key==='Enter')$('#luGo').click()}}
+  if($('#luClear'))$('#luClear').onclick=async()=>{const b=$('#luClear');b.disabled=true;st('Clearing…');try{info.images=(await api('/api/pictures/app',{method:'POST',body:{app:'clear'}})).images;drawPicApp();$('#luC')?.focus();st('Cleared. Enter the code LU shows now.')}catch(e){st(e.message);b.disabled=false}};
   if($('#luOff'))$('#luOff').onclick=()=>go($('#luOff'),{app:'other'},'Switching…');
   if($('#luM'))$('#luM').onchange=async()=>{try{await api('/api/settings',{method:'POST',body:{luModel:$('#luM').value}});info.images.model=$('#luM').value;st('Saved. The next picture uses it.')}catch(e){st(e.message)}};
 }
+function drawPicApp(){const o=$('#picApp');if(!o)return;o.outerHTML=picAppHTML();wirePicApp();if($('#picNote'))$('#picNote').textContent=info.images.note||''}
+// The connection can end while the page is open, so look again. A code that's being typed is left alone.
+async function checkPicApp(){try{const im=(await api('/api/pictures/app')).images,was=info.images||{};info.images=im;if((im.note!==was.note||im.paired!==was.paired||!!im.luModels!==!!was.luModels)&&!$('#luC')?.value)drawPicApp()}catch{}}
 // The menu in a story, and Settings on the start menu: the same settings, without what belongs to one story.
 let menuStory=true;
 $('#pMenu').onclick=()=>openMenu(true);
@@ -1108,7 +1123,7 @@ function openMenu(inStory){
   modal(`<h2>${inStory?'Menu':'Settings'}</h2>
   <div class="icard" style="padding:12px"><b>Storyteller:</b> ${esc(info.backend)} (${esc(info.model)})<br><span class="small muted">${esc(a.note||'')}. Change it in config.json and restart Storyloom.</span>${info.gpu&&info.gpu.share<0.1?`<p class="small" style="margin:6px 0 0">The storyteller is running on your processor (${onMac()?'Ollama isn\'t using this Mac\'s graphics':'this PC has no graphics card it can use'}), so turns take a while. A small model like hermes3:3b is several times faster: run ${onMac()?'setup.command':'setup.bat'} again to switch.</p>`:info.gpu&&info.gpu.share<0.9?`<p class="small" style="margin:6px 0 0">Only ${Math.round(info.gpu.share*100)}% of the model fits on your ${onMac()?'Mac\'s graphics':'graphics card'}, so turns are slower. Close other programs, or pick a smaller model.</p>`:''}</div>
   <div><b>Program</b><p class="small" style="margin:4px 0 6px">Storyloom ${ver(info.version)}. <span id="mUpSt">${info.update?.available?`${ver(info.update.latest)} is out.`:info.update?.error?'Couldn\'t check for updates: '+esc(info.update.error):info.update?'This is the newest version.':''}</span></p><div class="row"><button class="btn sm" id="mUpCheck">Check for updates</button><button class="btn sm ${info.update?.available?'pri':''}" id="mUpGo">Update Storyloom</button></div><div class="small" id="mUpRes" style="margin-top:6px"></div></div>
-  <div><b>Scene pictures</b>${info.images?.enabled?`<div class="row" style="margin-top:6px">${[['off','Off'],['key','Big moments'],['every','Every turn']].map(([v,l])=>`<label class="switch"><input type="radio" name="imgMode" value="${v}" ${info.images.mode===v?'checked':''}> ${l}</label>`).join('')}</div><p class="small muted" style="margin:4px 0 0">${esc(info.images.note||'')}. Pictures are drawn by the image app on your ${pcW()} and saved in your vault with each turn.</p><div class="row" style="margin-top:6px"><span class="small">Picture look:</span>${[['world','World\'s art style'],['photo','Realistic photo']].map(([v,l])=>`<label class="switch"><input type="radio" name="imgLook" value="${v}" ${(info.images.look||'world')===v?'checked':''}> ${l}</label>`).join('')}</div>`:`<p class="small muted" style="margin:4px 0 0">Not set up yet. Connect Locally Uncensored below.</p>`}<div class="row" style="margin-top:6px"><button class="btn sm" id="mPicTest">Test pictures</button></div>${picAppHTML()}<div id="mPicRes" class="small" role="status"></div></div>
+  <div><b>Scene pictures</b>${info.images?.enabled?`<div class="row" style="margin-top:6px">${[['off','Off'],['key','Big moments'],['every','Every turn']].map(([v,l])=>`<label class="switch"><input type="radio" name="imgMode" value="${v}" ${info.images.mode===v?'checked':''}> ${l}</label>`).join('')}</div><p class="small muted" style="margin:4px 0 0"><span id="picNote">${esc(info.images.note||'')}</span>. Pictures are drawn by the image app on your ${pcW()} and saved in your vault with each turn.</p><div class="row" style="margin-top:6px"><span class="small">Picture look:</span>${[['world','World\'s art style'],['photo','Realistic photo']].map(([v,l])=>`<label class="switch"><input type="radio" name="imgLook" value="${v}" ${(info.images.look||'world')===v?'checked':''}> ${l}</label>`).join('')}</div>`:`<p class="small muted" style="margin:4px 0 0">Not set up yet. Connect Locally Uncensored below.</p>`}<div class="row" style="margin-top:6px"><button class="btn sm" id="mPicTest">Test pictures</button></div>${picAppHTML()}<div id="mPicRes" class="small" role="status"></div></div>
  ${info.models?`<div class="icard" style="padding:12px;display:grid;gap:8px"><b>Models</b><span class="small muted">A model for each job. Smaller models are faster; on ${onMac()?'a Mac with 8 GB of memory or an Intel chip':'a PC without a graphics card'}, 3B models such as hermes3:3b and qwen2.5:3b work best.</span>
   ${[['model','Storyteller (writes the story and keeps the records)',false],['scanModel','Story scanning',true],['helperModel','Quick jobs (the rules check for each action)',true]].map(([k,l,same])=>`<div><label for="md_${k}">${l}</label><select id="md_${k}">${same?`<option value="" ${!info.models[k]?'selected':''}>Same as the storyteller</option>`:''}${[...new Set([...(info.models.installed||[]),info.models[k]].filter(Boolean))].map(n=>`<option value="${esc(n)}" ${n===info.models[k]?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`).join('')}
   <span class="small muted" id="mdS" role="status">${(info.models.installed||[]).length?'':'No models were found in Ollama. '}To add a model, run for example <code>ollama pull hermes3</code> in ${onMac()?'Terminal':'PowerShell'}, then reopen this menu.</span></div>`:''}
@@ -1124,12 +1139,12 @@ function openMenu(inStory){
   $('#mBox').querySelectorAll('[name=bgMode]').forEach(r=>r.onchange=()=>{prefs.bg=r.value;savePrefs();updateBg()});
   $('#mUpCheck').onclick=async()=>{const b=$('#mUpCheck');b.disabled=true;$('#mUpSt').textContent='Checking…';try{const r=await api('/api/update/check',{method:'POST',body:{}});info.update=r.update;$('#mUpSt').textContent=r.update.available?`${ver(r.update.latest)} is out.`:r.update.error?'Couldn\'t check: '+r.update.error:'This is the newest version.';if(r.update.changes&&r.update.available)$('#mUpRes').textContent=r.update.changes.replace(/^## /gm,'').replace(/\*\*/g,'')}catch(err){$('#mUpSt').textContent=err.message}b.disabled=false};
   $('#mUpGo').onclick=()=>runUpdate($('#mUpGo'),$('#mUpRes'));
-  wirePicApp();
+  wirePicApp();checkPicApp();
   $('#mPicTest').onclick=async()=>{const b=$('#mPicTest'),o=$('#mPicRes');b.disabled=true;o.innerHTML=`<span class="status"><span class="spin"></span>Drawing a test picture. The first one after starting ${picApp()} can take a minute or two while it loads the model…</span>`;
     try{const r=await api('/api/pictures/test',{method:'POST'});info.images={...(info.images||{}),enabled:r.enabled,mode:r.mode||info.images?.mode,note:r.health?.note,look:r.health?.look};
       o.innerHTML=r.ok?`<p style="margin:6px 0">It works: a picture in ${r.seconds} seconds from ${esc(r.url)}, using ${esc(r.model||'the image app')}.${r.mode==='off'?' Picture mode is Off, so choose Big moments or Every turn above.':''}</p><img src="${r.image}" alt="Test picture" style="max-width:100%;border-radius:8px">`
         :`<p style="margin:6px 0">${esc(r.error)}</p>${r.url?`<p class="muted" style="margin:0">Image app: ${esc(r.url)}.</p>`:''}`}
-    catch(e){o.textContent=e.message}b.disabled=false};
+    catch(e){o.textContent=e.message}b.disabled=false;checkPicApp()};
   $('#mStory').onchange=e=>{prefs.storyteller=e.target.checked;savePrefs();if(inStory)renderFeed()};
   ['model','scanModel','helperModel'].forEach(k=>{const el=$('#md_'+k);if(el)el.onchange=async()=>{try{const r=await api('/api/settings',{method:'POST',body:{models:{[k]:el.value}}});info.models=r.models;info.model=r.models.model;$('#mdS').textContent='Saved. The next turn uses it.'}catch(e){$('#mdS').textContent=e.message}}});
   if(!inStory)return;

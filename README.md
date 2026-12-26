@@ -70,7 +70,7 @@ On an Intel Mac, setup also offers two extra small models (`qwen2.5:1.5b` for sc
 Any model from https://ollama.com/library works. Bigger models write better stories but take longer per turn.
 
 Other settings under `"ai"`:
-- `numCtx`: how much text the model can read at once (8192 is a good start; raise it for long stories if your Mac has memory to spare).
+- `numCtx`: how much text the model can read at once (8192 is a good start; raise it for long stories if your Mac has memory to spare). Storyloom measures each turn and leaves out the least important memory until it fits; the Storyloom window says when it does.
 - `numGpu`: leave it `null` so Ollama decides. Set a number to force how many layers go on the graphics.
 - `numThread`: how many processor cores the model uses (`null` lets Ollama decide; setup sets it on Intel Macs).
 - `keepAlive`: how long the model stays loaded between turns (`"30m"`), so turns stay fast.
@@ -230,8 +230,6 @@ To have the same stories on both, share the **vault** instead (with OneDrive, iC
 The objective starts secret: the storyteller knows it and leaves clues, and you find it as you play. The setup screen has a box to show it from the start instead, and the character panel has **Reveal objective** if you want to see it mid-story. It shows once the story ends either way. On your Obsidian Home note it reads "secret" until you reveal it. A world file can set `hide_objective: false` to show it by default. The objective is still written in the world file itself, so skip that section if you don't want spoilers.
 
 ## Directing the story
-Directions have no word limit, and line breaks are kept, so you can write out a whole scene or a list of what should happen. Very long directions do take up more of the storyteller's context each turn.
-
 
 You can act, steer the story, or both in the same turn.
 
@@ -240,13 +238,15 @@ You can act, steer the story, or both in the same turn.
 - **Standing directions:** tick "Keep this as a standing direction" and the storyteller follows it every turn until you remove it, for example "the innkeeper is secretly a spy". They're listed in the Memory panel, where you can add or remove them, and on the story's Home note in Obsidian.
 - Directions show in the story as dashed bubbles, are marked in the event log, and are written into the session log in your vault as "Player direction".
 
+Directions have no fixed word limit, and line breaks are kept, so you can write out a whole scene or a list of what should happen. A very long direction leaves less room for the story's memory that turn. If it can't fit at all, Storyloom says about how many words do before anything is written, and **Edit it first** gives you your text back. With the usual settings (`numCtx` 8192) that is roughly 3,000 words or more; with a smaller `numCtx`, such as the 6144 setup uses on some Macs, it is less.
+
 ## Scene pictures (optional)
 
 Storyloom can draw a picture of the scene and show it beside the passage, on the left (above it on a narrow screen). It uses [Locally Uncensored](https://locallyuncensored.com) (LU), a free app that runs image models on your own Mac, not the internet. **Automatic1111 / Forge** works too, if you already use one of those.
 
 - **Setting up:** it needs an Apple chip, macOS 14 or newer and at least 16 GB of memory. Install LU and, in its model manager, an image model that fits your Mac. Some models have licenses that don't allow commercial use; LU's model list says which. `setup.command` can open the download page for you.
 - **When pictures are made:** in the app menu, under Scene pictures, pick **Off**, **Big moments** (the opening, key events and the ending) or **Every turn**. Any turn without a picture has a **Draw this scene** button.
-- **Pairing:** in LU's Settings, under Voice & Remote, Remote Access, Permissions, turn on **Create**. Then open **Remote** in LU's sidebar, press **Dispatch**, pick **LAN**, and type the code it shows in Storyloom's menu, under Scene pictures. LU ends a pairing after an hour without use, after a day, and when LU or Storyloom restarts, and then asks for a new code. While Remote is on, other devices on your network can reach LU's code page, so press Stop there when you're done.
+- **Pairing:** in LU's Settings, under Voice & Remote, Remote Access, Permissions, turn on **Create**. Then open **Remote** in LU's sidebar, press **Dispatch**, pick **LAN**, and type the code it shows in Storyloom's menu, under Scene pictures. You type the code once: Storyloom remembers the connection, in `.storyloom-lu.json` in your home folder, and keeps it open while it runs. LU still asks for a new code after a day, when LU or its Remote restarts, and when Storyloom has been closed for a while (20 minutes to an hour). Then press **Clear the code** and enter the new one. While Remote is on, other devices on your network can reach LU's code page, so press Stop there when you're done.
 - **The image model:** pick any image model you have in LU, in Storyloom's menu under Scene pictures. Pictures keep the shape set by `width` and `height`, at the size the model is made for.
 - **Describe the picture:** press **Change the picture** under any picture, or **Describe the picture** on a turn without one, and write what it shows in your own words. The button right under the text makes LU draw it, replacing the picture you had. It starts with the story's own description of the moment, so you can fix what's wrong or add to it. You can also say how your character looks; Storyloom keeps that for the rest of the story's pictures. **Use the story's description** goes back to the automatic one.
 - **See it bigger:** click a picture to open it full size, and click again to zoom in. The cross, Esc or a click outside closes it.
@@ -290,6 +290,13 @@ If you want nicer voices later, a local voice engine like Piper could be added. 
 - **Your edits count.** Change a note's text, add your own sections (like `## Appearance`), create a new note in `Places`, or delete a note to make the game forget it. Storyloom picks up the change within a second of you saving. Edits made while Storyloom is closed are picked up the next time it opens.
 - `Home`, `Memory`, the `Turns` notes and the `Log` notes are rebuilt each turn (edit a turn's text in Storyloom with Storyteller mode). Edit the objective in Home's properties, and change an event's line in a Log note or add `· key event` to its heading to keep it for good.
 
+### Changes that stick
+
+- **Your character:** the character panel shows who your character is now. When something about them changes for good, such as a new body, a pregnancy, a scar or a job, Storyloom adds it by itself, crosses out what it replaced and lists both under the turn. A new name counts when you type it yourself.
+- **Edit character** sets the name, pronouns and what is true about them now, one thing on each line. The storyteller reads it every turn, near the end of what it is told, and follows it over the world's own text, the summary and earlier turns. Once you have saved it, only you change the name and pronouns. Use it once for a story from before v35 whose character has changed. You can also edit the list in your character's note in Obsidian.
+- **People, places, items and groups** have a line about where things stand now, which changes as the story moves, and a list of facts that stays until the story changes them. Both can be edited in the Memory panel or in Obsidian.
+- The AI can still miss a change or note a wrong one. Check the list under the turn, and correct it in the editor.
+
 ## The save plan
 
 Storyloom is built so a crash, a closed window or a power cut can't lose your story.
@@ -324,6 +331,8 @@ Every push that changes `installer/` builds and tests both installers on GitHub,
 
 - `server.js`: the local server
 - `lib/engine.js`: rules, prompts, dice and memory paging
+- `lib/facts.js`: what is true about the hero and everything in the story
+- `lib/fit.js`: keeps each turn within what the model can read at once
 - `lib/notes.js`: writes the Obsidian notes and reads your edits
 - `lib/store.js`: saving, backups, recovery and live file watching
 - `lib/ai.js`: Ollama, Claude and demo storytellers
