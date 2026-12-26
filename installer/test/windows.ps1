@@ -63,12 +63,14 @@ $ollama = Start-Process "$N\runtime\node.exe" -ArgumentList "`"$Repo\installer\t
 Start-Sleep 1
 Set-Location $N
 $env:Path = "$N\runtime;$env:Path"
+$opener = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$N\runtime\open-browser.ps1`"", '-AfterSetup', '-Test' -RedirectStandardOutput "$env:TEMP\opened.txt" -PassThru -WindowStyle Hidden
 $out = (@('n') * 12) -join "`r`n" | powershell -NoProfile -ExecutionPolicy Bypass -File "$N\setup.ps1" -Model hermes3 -VaultPath "$N" -NoStart 2>&1 | Out-String
 $out
 Check 'setup finishes' ($out -match 'All set')
 Check 'setup saved the settings' ((Test-Path "$N\config.json") -and ((Get-Content "$N\config.json" -Raw) -match 'hermes3'))
 Start-Process "$N\Storyloom.cmd" -WorkingDirectory $N
 Check 'Storyloom starts after setup' (Up 3000)
+Check 'the browser opens after setup' ($opener.WaitForExit(15000) -and ((Get-Content "$env:TEMP\opened.txt" -Raw) -match 'http://localhost:3000'))
 Set-Location $Repo; Stop-Storyloom
 
 '--- uninstall'
