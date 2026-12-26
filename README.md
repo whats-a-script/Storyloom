@@ -14,7 +14,7 @@ This is the Mac version, from the `mac` branch. The Windows version is on the `m
 
 ## Setting it up
 
-1. Download **`Storyloom-<version>-Mac.pkg`** and double-click it.
+1. Download **[Storyloom-Mac.pkg](https://github.com/whats-a-script/Storyloom/releases/latest/download/Storyloom-Mac.pkg)** and double-click it.
 2. macOS says it can't check the installer, because it isn't signed with a paid Apple developer account yet. Press **Done**, not Move to Trash.
 3. Open **System Settings**, **Privacy & Security**, scroll down to Security, and press **Open Anyway** next to Storyloom's name. The button stays there for about an hour.
 4. Click through the installer. It needs no administrator password for itself.
@@ -325,7 +325,7 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 
 ## Making the installers
 
-Every push that changes `installer/` builds and tests both installers on GitHub, and the finished files are under Artifacts on the run's page. The Mac program comes from the commit itself, and the Windows program from the `main` branch. On your own computer, run `bash installer/mac/build.sh` on a Mac, or `bash installer/windows/build.sh` in Git Bash on Windows with Inno Setup 6. The icons are in `installer/icon/`.
+Every push that changes `installer/` builds and tests both installers on GitHub, and the finished files are under Artifacts on the run's page. The Mac program comes from the commit itself, and the Windows program from the `main` branch. To release a version, merge it into `main` first and `mac` second: the run on `mac` then puts both installers on a draft under [Releases](https://github.com/whats-a-script/Storyloom/releases), and it becomes public when you open the draft and press **Publish release**. On your own computer, run `bash installer/mac/build.sh` on a Mac, or `bash installer/windows/build.sh` in Git Bash on Windows with Inno Setup 6. The icons are in `installer/icon/`.
 
 ## Files
 
