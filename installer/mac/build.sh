@@ -29,14 +29,7 @@ done
 
 sed "s/__VERSION__/$version/g" "$src/app/Info.plist" > "$app/Info.plist"
 install -m 755 "$src/app/Storyloom" "$app/MacOS/Storyloom"
-if [ -f installer/icon/storyloom.png ]; then
-  set="$tmp/Storyloom.iconset"; mkdir "$set"
-  for s in 16 32 128 256 512; do
-    sips -z $s $s installer/icon/storyloom.png --out "$set/icon_${s}x${s}.png" > /dev/null
-    sips -z $((s * 2)) $((s * 2)) installer/icon/storyloom.png --out "$set/icon_${s}x${s}@2x.png" > /dev/null
-  done
-  iconutil -c icns "$set" -o "$app/Resources/Storyloom.icns"
-fi
+cp installer/icon/Storyloom.icns "$app/Resources/Storyloom.icns"
 codesign --force ${SIGN_APP:+--options runtime --timestamp} --sign "${SIGN_APP:--}" "$root/Applications/Storyloom.app"
 
 for f in preinstall postinstall; do sed "s/__VERSION__/$version/g" "$src/scripts/$f" > "$tmp/scripts/$f"; chmod 755 "$tmp/scripts/$f"; done

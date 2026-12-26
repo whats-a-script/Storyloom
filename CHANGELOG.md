@@ -7,7 +7,6 @@ Update Storyloom shows the entries newer than the version you had.
 - **Load game** lists every story, newest first. Continue one where you left it, open its saves and backups to go back to an earlier point, or delete it, without opening the story first.
 - **Settings before you play:** models, scene pictures, the live background, Storyteller mode and updates can be changed from the start menu, not only from inside a story.
 - Fixed: opening another story while a turn was still being written could leave Storyloom unable to write turns until the page was reloaded.
-- **A normal installer:** double-click it to install or update Storyloom. It brings its own Node.js, and updates no longer need a GitHub sign-in.
 
 ## v30
 - **Pictures now come from Locally Uncensored, not ComfyUI:** Storyloom draws with the free Locally Uncensored (LU) app. Pair the two with the code LU shows, in the menu under Scene pictures, and pick any image model you have in LU. Storyloom no longer uses ComfyUI itself or its Prompt Builder pack. Pictures you already have stay.
@@ -42,7 +41,6 @@ Update Storyloom shows the entries newer than the version you had.
 
 ## v23
 - **Hermes 3 is the storyteller:** new installs use `hermes3` in Ollama, and setup suggests it. Your current model stays until you switch: run `ollama pull hermes3`, then pick it under Models in the menu, or run setup again.
-- **One-file Mac installer:** Install Storyloom.command installs Storyloom, or updates the copy you have and keeps your settings, worlds and saves.
 
 ## v22
 - **Live background:** rain, a storm, snow, stars, a city at night, firelight, fog or shifting colors behind the story, picked from what's happening, with colors that follow the mood. Moving, Still or Off in the menu.

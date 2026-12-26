@@ -318,7 +318,7 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 
 ## Making the installers
 
-Every push that changes `installer/` builds and tests both installers on GitHub, and the finished files are under Artifacts on the run's page. The Mac program comes from the commit itself, and the Windows program from the `main` branch. On your own computer, run `bash installer/mac/build.sh` on a Mac, or `bash installer/windows/build.sh` in Git Bash on Windows with Inno Setup 6. The icon is `installer/icon/storyloom.png` (1024 by 1024) and `storyloom.ico`.
+Every push that changes `installer/` builds and tests both installers on GitHub, and the finished files are under Artifacts on the run's page. The Mac program comes from the commit itself, and the Windows program from the `main` branch. On your own computer, run `bash installer/mac/build.sh` on a Mac, or `bash installer/windows/build.sh` in Git Bash on Windows with Inno Setup 6. The icons are in `installer/icon/`.
 
 ## Files
 

@@ -27,10 +27,8 @@ CloseApplications=yes
 RestartApplications=no
 OutputDir={#Out}
 OutputBaseFilename=Storyloom-{#Version}-Windows
-#ifdef Icon
 SetupIconFile={#Icon}
 UninstallDisplayIcon={app}\runtime\storyloom.ico
-#endif
 
 [Messages]
 WelcomeLabel2=This installs [name/ver] for you, with everything it needs to run except the storyteller itself.%n%nWhen it finishes, a window opens and helps you add the storyteller: Ollama, a free app, and a model that fits your PC (2 to 5 GB for most PCs).%n%nIf you already have Storyloom, choose its folder on the next page to update it. Your settings, worlds and saves stay as they are.
@@ -42,13 +40,8 @@ Source: "Storyloom.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "open-browser.ps1"; DestDir: "{app}\runtime"; Flags: ignoreversion
 
 [Icons]
-#ifdef Icon
 Name: "{userdesktop}\Storyloom"; Filename: "{app}\Storyloom.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\runtime\storyloom.ico"
 Name: "{userprograms}\Storyloom"; Filename: "{app}\Storyloom.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\runtime\storyloom.ico"
-#else
-Name: "{userdesktop}\Storyloom"; Filename: "{app}\Storyloom.cmd"; WorkingDir: "{app}"
-Name: "{userprograms}\Storyloom"; Filename: "{app}\Storyloom.cmd"; WorkingDir: "{app}"
-#endif
 
 [Registry]
 ; So setup.bat, start.bat and update.bat find the installed Node.js when they're opened directly.

@@ -18,13 +18,12 @@ for f in config.json vault node_modules .storyloom-version.json .storyloom-files
 done
 
 zip="$(bash installer/fetch-node.sh win-x64.zip "$tmp")"; dir="$(basename "$zip" .zip)"
-unzip -q "$zip" "$dir/node.exe" "$dir/LICENSE" -d "$tmp"
+# Windows' own tar reads zip files; Git Bash has no unzip.
+"$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$zip")" -C "$(cygpath -w "$tmp")" "$dir/node.exe" "$dir/LICENSE"
 mv "$tmp/$dir/node.exe" "$tmp/runtime/node.exe"; mv "$tmp/$dir/LICENSE" "$tmp/runtime/NODE-LICENSE.txt"
 
 args=("-DVersion=$version" "-DProgram=$(cygpath -w "$tmp/program")" "-DRuntime=$(cygpath -w "$tmp/runtime")" "-DOut=$(cygpath -w "$PWD/dist")")
-if [ -f installer/icon/storyloom.ico ]; then
-  cp installer/icon/storyloom.ico "$tmp/runtime/"; args+=("-DIcon=$(cygpath -w "$tmp/runtime/storyloom.ico")")
-fi
+cp installer/icon/Storyloom.ico "$tmp/runtime/storyloom.ico"; args+=("-DIcon=$(cygpath -w "$tmp/runtime/storyloom.ico")")
 iscc="$(command -v iscc || true)"
 [ -n "$iscc" ] || iscc="$(cygpath -u "${ProgramFiles:-C:\\Program Files}") (x86)/Inno Setup 6/ISCC.exe"
 MSYS2_ARG_CONV_EXCL='*' "$iscc" -Qp "${args[@]}" "$(cygpath -w installer/windows/storyloom.iss)"
