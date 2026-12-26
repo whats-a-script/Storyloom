@@ -227,6 +227,7 @@ Storyloom can draw a picture of the scene and show it beside the passage, on the
 
 - **Setting up:** it needs an Apple chip and at least 16 GB of memory. Run `setup.command` and say yes at the pictures step. It opens ComfyUI's download page, says what to do there, and finds the app once it's running.
 - **When pictures are made:** in the app menu, under Scene pictures, pick **Off**, **Big moments** (the opening, key events and the ending) or **Every turn**. Any turn without a picture has a **Draw this scene** button.
+- **Locally Uncensored instead of ComfyUI:** [Locally Uncensored](https://locallyuncensored.com) (LU) is a free app that installs and runs image models for you. On an Apple chip Mac it draws without ComfyUI; on a PC it runs ComfyUI itself. Install an image model in LU and turn on **Create** in its Settings, under Voice & Remote, Remote Access, Permissions. Then open **Remote** in LU's sidebar, press **Dispatch**, pick **LAN**, and type the code it shows in Storyloom's menu, under Scene pictures. You can pick the model there too. Pictures keep the shape set by `width` and `height`, at the size the model is made for. LU ends a pairing after an hour without use, after a day, and when LU or Storyloom restarts, and then asks for a new code. While Remote is on, other devices on your network can reach LU's code page, so press Stop there when you're done. Some of LU's models have licenses that don't allow commercial use; LU's model list says which.
 - **Describe the picture:** press **Change the picture** under any picture, or **Describe the picture** on a turn without one, and write what it shows in your own words. The button right under the text makes ComfyUI draw it, replacing the picture you had. It starts with the story's own description of the moment, so you can fix what's wrong or add to it. You can also say how your character looks; Storyloom keeps that for the rest of the story's pictures. **Use the story's description** goes back to the automatic one.
 - **See it bigger:** click a picture to open it full size, and click again to zoom in. The cross, Esc or a click outside closes it.
 - **Steering the story with it:** with **Use my changes in the story** ticked, what you write becomes true and the storyteller builds the next turn on it. Add a cloaked stranger by the door and the stranger is there. **Save without drawing** changes only the story. It works without ComfyUI too. Untick it to change only the drawing.
@@ -240,7 +241,7 @@ Storyloom can draw a picture of the scene and show it beside the passage, on the
 - **The image model:** put a full checkpoint, such as `sd_xl_base_1.0.safetensors`, in ComfyUI's `models/checkpoints` folder, then press Refresh in ComfyUI or restart it. Storyloom picks an SDXL model if there is one and never the refiner, an inpainting model or a VAE. **Z-Image Turbo** works too: if ComfyUI has `z_image_turbo_bf16.safetensors` in `models/diffusion_models`, Storyloom uses it with the text encoder `qwen_3_4b.safetensors` (in `models/text_encoders`) and the VAE `ae.safetensors` (in `models/vae`), with the same settings as ComfyUI's own Z-Image Turbo template. If one of those two files is missing, Test pictures names it; ComfyUI's Templates menu can download it. Other models in `diffusion_models` (Flux, for example) aren't used yet. If both a checkpoint and Z-Image are there, the checkpoint is used. A Stable Diffusion 1.5 model is drawn at 768 by 432 so people don't come out doubled.
 - **If the image app isn't running:** the story carries on without the picture and shows a short note. Start ComfyUI and press Draw this scene. If ComfyUI has moved to another port, Storyloom finds it and remembers it for this Mac.
 - **The first picture is the slowest:** ComfyUI loads the model the first time, which can take a minute or two. Storyloom waits up to 10 minutes (`timeoutSec`).
-- Picture settings live under `images` in `config.json` (in this Mac's profile): `backend` (comfyui, a1111 or none), `url`, `mode`, `look` (auto, world or photo), `width`, `height`, `steps`, `checkpoint` (a file name to use one model in particular), `timeoutSec` and `unloadOllama`.
+- Picture settings live under `images` in `config.json` (in this Mac's profile): `backend` (comfyui, a1111, lu or none), `luModel`, `luUrl`, `url`, `mode`, `look` (auto, world or photo), `width`, `height`, `steps`, `checkpoint` (a file name to use one model in particular), `timeoutSec` and `unloadOllama`.
 
 ## Live background
 
@@ -303,7 +304,8 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 - `lib/notes.js`: writes the Obsidian notes and reads your edits
 - `lib/store.js`: saving, backups, recovery and live file watching
 - `lib/ai.js`: Ollama, Claude and demo storytellers
-- `lib/images.js`: scene pictures from ComfyUI or Automatic1111 / Forge
+- `lib/images.js`: scene pictures from ComfyUI, Automatic1111 / Forge or Locally Uncensored
+- `lib/lu.js`: the connection to Locally Uncensored
 - `lib/notion.js`: the optional Save to Notion
 - `lib/worldfiles.js`: reads and writes the world files
 - `lib/scan.js`: scans a story and builds a world from it
