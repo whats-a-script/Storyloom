@@ -2,6 +2,11 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v34
+- **Long turns no longer make the storyteller forget:** when a turn was longer than the model can read at once, Ollama left out the beginning without saying so: the world's rules, your character and the story's memory. Storyloom now measures every turn first and leaves out the least important memory until it fits. Rules, character, storyteller notes and this turn's direction are always sent in full.
+- **A direction that is too long is caught before the turn starts:** Storyloom says about how many words fit, and **Edit it first** puts your text back in the boxes so nothing is lost.
+- Fixed: with Very long passages, the story's long-term summary could be written from only part of the turns.
+
 ## v33
 - **Storyloom stays connected to Locally Uncensored:** you type LU's code once. Storyloom remembers the connection when it restarts and keeps it open while it runs. LU still asks for a new code after a day, when LU or its Remote restarts, and when Storyloom has been closed for a while (20 minutes to an hour).
 - **Clear the code:** a new button in Settings, under Scene pictures, forgets the connection so you can enter a new code. When a picture is skipped because the connection ended, a button under the story takes you there.

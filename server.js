@@ -11,10 +11,11 @@ import { TEMPLATE } from './lib/worldfiles.js';
 import { scanStory } from './lib/scan.js';
 import { ScanJobs } from './lib/scanjob.js';
 import { createImages, picFile, picRe, MODES, LOOKS } from './lib/images.js';
-import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens, repeatRules, rollsOn, steerOf } from './lib/engine.js';
+import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens, storyRoom, cutsPlot, repeatRules, rollsOn, steerOf } from './lib/engine.js';
 import { repeatFilter, writeFresh } from './lib/repeat.js';
 import { findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
+import { fit, sendFitted, tokensIn } from './lib/fit.js';
 import { Store, unTurn } from './lib/store.js';
 import { createUpdater } from './lib/updater.js';
 import { MAC, PLATFORM, W, thisComputer, profileKey, newProfileKey } from './lib/host.js';
@@ -111,6 +112,15 @@ function sanitizeChar(world, c) {
 const findWorld = w => store.worlds().find(x => x.id === w?.id) || null;
 
 /* ---------- a turn ---------- */
+// A passage that ran out of room stops anywhere, so end it at its last whole sentence.
+const wholeSentences = t => /[.!?…]["'”’)*]*$/.test(t) ? t : (t.match(/^[\s\S]*[.!?…]["'”’)*]*(?=\s)/) || [t])[0];
+// Said when a turn can't fit even with the least memory. A long direction is the usual reason, so say how long it can be.
+function tooLong(over, direct) {
+  const words = String(direct || '').split(/\s+/).filter(Boolean).length, size = tokensIn(direct), fits = size ? Math.floor(words * (size - over) / size / 50) * 50 : 0;
+  return Object.assign(new Error(words > 150 && fits >= 50
+    ? `Your direction is too long for the storyteller to read in one turn. About ${fits} words fit, and yours has ${words}. Split it over a few turns, or raise numCtx in config.json if your computer has the memory for it. Nothing was lost.`
+    : 'This story has too much for the storyteller to read at once, even with most of its memory left out. Shorten the storyteller notes or remove a standing direction, or raise numCtx in config.json.'), { long: true });
+}
 async function runTurn(e, action, res, direct = null, keep = false, regen = false) {
   res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive' });
   const out = o => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(o)}\n\n`); };
@@ -134,10 +144,19 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     if (direct && keep) addPlot(g.st, direct, e.turns.length ? e.turns.at(-1).n + 1 : 0);
     const n = e.turns.length ? e.turns.at(-1).n + 1 : 0;
     let ev = null;
+    // Check that the turn fits before anything is asked of the AI, so a direction that's too long is caught at once.
+    const passage = cut => narratePrompt(g, e.turns, action, ev || { verdict: 'trivial', outcome: 'trivial' }, { ...cfg.memory, cut }, direct), full = ai.room?.(storyRoom(g, cfg.ai)); let room = full;
+    if (room && !(g.world.resumeText && !action && !direct && !e.turns.length)) {
+      // With no room for a passage of the length asked for, a shorter one is better than none.
+      if (fit(passage, room).over > 0) room = Math.max(room, ai.room(400));
+      const f = fit(passage, room); if (f.over > 0) throw tooLong(f.over, direct);
+    }
+    let left = null;
     if (action && !rollsOn(g)) { ev = { verdict: 'free', outcome: 'free', reason: '' }; out({ type: 'judge', ev }); }
     else if (action) {
       out({ type: 'status', text: 'Judging your action…' });
-      ev = resolve(g, await ai.json(judgePrompt(g, e.turns, action, cfg.memory, direct), ac.signal, { model: cfg.ai.helperModel || undefined }));
+      const { got } = await sendFitted(cut => judgePrompt(g, e.turns, action, { ...cfg.memory, cut }, direct), ai.room?.(300), p => ai.json(p, ac.signal, { model: cfg.ai.helperModel || undefined, whole: true }));
+      ev = resolve(g, got);
       out({ type: 'judge', ev });
     }
     out({ type: 'status', text: 'The storyteller is writing…' });
@@ -147,13 +166,14 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     let text;
     if (resume) { text = g.world.resumeText; out({ type: 'text', text }); }
     else {
-      const prompt = narratePrompt(g, e.turns, action, ev, cfg.memory, direct), maxTokens = storyTokens(g, cfg.ai); let tries = 0;
-      const write = onText => { if (tries++) out({ type: 'status', text: 'That was repeating itself. Writing it again…' }); return ai.stream(prompt, onText, ac.signal, { maxTokens }); };
+      const maxTokens = storyTokens(g, cfg.ai); let tries = 0;
+      const write = onText => { if (tries++) out({ type: 'status', text: 'That was repeating itself. Writing it again…' }); return sendFitted(passage, room, p => ai.stream(p, onText, ac.signal, { maxTokens })).then(r => { left = r.cut; return r.got; }); };
       text = (await writeFresh(write, t => out({ type: 'text', text: t }), ai.canned ? {} : repeatRules(g, e.turns, action, direct))).trim();
+      if (room !== full) text = wholeSentences(text);
     }
     if (!text) throw new Error('The storyteller returned nothing. Try again.');
     out({ type: 'status', text: 'Updating memory…' });
-    let j = null; try { j = await ai.json(statePrompt(g, action, ev, text, direct, steerOf(e.turns)), ac.signal); } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
+    let j = null; try { j = (await sendFitted(cut => statePrompt(g, action, ev, text, direct, steerOf(e.turns), cut), ai.room?.(800), p => ai.json(p, ac.signal, { whole: true }))).got; } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
     if (ac.signal.aborted) throw stopped();
     const turn = { n, action: action || null, direct: direct || null, keep: !!(direct && keep), ev, text, ch: null, at: Date.now(), ...(resume ? { resumed: true } : {}) };
     turn.ch = applyState(g, j, n, text, ev); g.st.turn = n;
@@ -172,12 +192,13 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     if (direct) { const lg = g.st.mem.events.findLast(x => x.n === n); if (lg) lg.direct = direct; }
     if (replaced) turn.versions = [...(replaced.versions || []), versionOf(replaced)].slice(-5);
     store.commitTurn(e, turn); committed = true;
-    out({ type: 'done', ...pub(e), turn });
+    if (left?.focus != null) say(`Turn ${n} was long, so some older memory was left out of it to fit what the model can read (numCtx ${cfg.ai.numCtx || 8192}).`);
+    out({ type: 'done', ...pub(e), turn, ...(room !== full ? { note: 'There was a lot to read this turn, so this passage had to be kept short. Shorter directions or storyteller notes leave more room for the story.' } : cutsPlot(g, left) ? { note: 'This turn was very long, so the storyteller only read the start of your longest standing directions. Shorten them to have them followed in full.' } : {}) });
   } catch (err) {
     if (!committed) { g.st = before; if (replaced && e.turns.at(-1) !== replaced) e.turns.push(replaced); }
     if (err.cancelled || ac.signal.aborted) say('Turn cancelled. Nothing was saved.');
     else say('Turn failed:', err.message);
-    out({ type: 'error', message: err.cancelled || ac.signal.aborted ? 'Turn cancelled. Nothing was saved.' : err.message || 'Something went wrong.', cancelled: !!(err.cancelled || ac.signal.aborted) });
+    out({ type: 'error', long: !!err.long, message: err.cancelled || ac.signal.aborted ? 'Turn cancelled. Nothing was saved.' : err.message || 'Something went wrong.', cancelled: !!(err.cancelled || ac.signal.aborted) });
   } finally {
     finished = true; e.busy = false; res.end();
     if (e.pending) { e.pending = false; store.onExternal(e.dir); }
@@ -260,16 +281,19 @@ function paint(e, t) {
 async function summarize(e) {
   const s = e.meta.st, last = e.turns.at(-1)?.n || 0;
   if (e.summing || last - s.sumThrough <= (cfg.memory.summarizeAfter || 10)) return;
-  const upto = last - 5, fold = e.turns.filter(t => t.n > s.sumThrough && t.n <= upto); if (!fold.length) return;
+  let fold = e.turns.filter(t => t.n > s.sumThrough && t.n <= last - 5); if (!fold.length) return;
+  // Long turns are folded in a few at a time, as many as the model can read at once. The rest follow after the next turn.
+  const room = ai.room?.(800); if (room) while (fold.length > 1 && tokensIn(summaryPrompt(e.meta, fold)) > room) fold = fold.slice(0, -1);
   e.summing = true;
   try {
-    const txt = repeatFilter()(await ai.text(summaryPrompt(e.meta, fold))).text;
+    let raw; for (;;) { try { raw = await ai.text(summaryPrompt(e.meta, fold)); break; } catch (err) { if (!err.tooLong || fold.length < 2) throw err; fold = fold.slice(0, -1); } }
+    const txt = repeatFilter()(raw).text, upto = fold.at(-1).n;
     if (txt && !e.busy) { e.meta.st.summary = txt.slice(0, 3000); e.meta.st.sumThrough = upto; store.commitMem(e); push({ type: 'memory', gameId: e.id }); }
   } catch (err) { say('Summary skipped:', err.message); }
   e.summing = false;
 }
 
-// Directions have no word limit. Line breaks are kept; only a runaway paste (over 50,000 characters) is cut.
+// Directions have no fixed limit: what fits is checked when the turn is played. Line breaks are kept; only a runaway paste (over 50,000 characters) is cut.
 const cleanDir = v => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 50000);
 // Stats for one story: dice rolls and health on or off, skills renamed, added, removed, changed
 // or turned off, and tracked values turned off or set. Kept with the story's state.
