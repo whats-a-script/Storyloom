@@ -1,0 +1,33 @@
+#!/bin/bash
+# Runs before the files are copied. Stops if Storyloom is open or newer, and keeps a copy of the
+# program files that are about to be replaced. Settings and stories are never part of the installer.
+dir="$HOME/Storyloom"; new="__VERSION__"
+stop() {
+  echo "Storyloom installer: $1"
+  [ -n "$COMMAND_LINE_INSTALL" ] || osascript -e 'on run a' -e 'display dialog (item 1 of a) buttons {"OK"} default button 1 with title "Storyloom" with icon caution giving up after 300' -e 'end run' "$1" >/dev/null 2>&1
+  exit 1
+}
+[ -e "$dir" ] || exit 0
+[ -d "$dir" ] || stop "There is a file called Storyloom in your home folder. Rename it, then run the installer again."
+if [ ! -f "$dir/server.js" ]; then
+  [ -z "$(ls -A "$dir" | grep -v '^\.DS_Store$')" ] && exit 0
+  stop "There is already a folder called Storyloom in your home folder, with something else in it. Rename it, then run the installer again."
+fi
+
+old="$(sed -n 's/^ *"version": *"\([0-9.]*\)".*/\1/p' "$dir/package.json" | head -n 1)"
+IFS=. read -r a1 a2 a3 <<< "${old:-0.0.0}"; IFS=. read -r b1 b2 b3 <<< "$new"
+if [ "$(( ${a1:-0} * 1000000 + ${a2:-0} * 1000 + ${a3:-0} ))" -gt "$(( ${b1:-0} * 1000000 + ${b2:-0} * 1000 + ${b3:-0} ))" ]; then
+  stop "You already have a newer Storyloom ($old). Nothing was changed."
+fi
+
+port="$(sed -n 's/^ *"port": *\([0-9]*\).*/\1/p' "$dir/config.json" 2>/dev/null | head -n 1)"
+if curl -fs -m 3 "http://localhost:${port:-3000}/" 2>/dev/null | grep -q Storyloom; then
+  stop "Storyloom is open. Close its Terminal window, then run the installer again. Finished turns are already saved."
+fi
+
+backup="$dir/.storyloom-update-backup/installer-$(date +%Y-%m-%dT%H-%M-%S)"
+mkdir -p "$backup" || stop "The installer can't save in $dir."
+for f in lib public package.json server.js update.js README.md CHANGELOG.md config.example.json setup.command start.command update.command; do
+  if [ -e "$dir/$f" ]; then cp -Rp "$dir/$f" "$backup/" || stop "The installer couldn't back up $f, so nothing was changed."; fi
+done
+exit 0

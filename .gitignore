@@ -15,3 +15,9 @@ Thumbs.db
 .storyloom-version.json
 .storyloom-files.json
 .storyloom-update-backup/
+
+# The copy of Node.js that the installer adds
+runtime/
+
+# Installers, made by the scripts in installer/
+dist/

@@ -15,10 +15,11 @@ node_ok() {
   [ "$v" -ge 22 ]
 }
 
-# Put a Node.js 22 or newer first on the PATH: the installer's, Homebrew's or nvm's.
+# Put a Node.js 22 or newer first on the PATH: the copy the Storyloom installer adds (the scripts run
+# from the Storyloom folder), Node's own installer's, Homebrew's or nvm's.
 find_node() {
   local n
-  for n in "$(command -v node 2>/dev/null)" /usr/local/bin/node /opt/homebrew/bin/node /opt/homebrew/opt/node@*/bin/node /usr/local/opt/node@*/bin/node "$HOME"/.nvm/versions/node/*/bin/node; do
+  for n in "$PWD/runtime/bin/node" "$(command -v node 2>/dev/null)" /usr/local/bin/node /opt/homebrew/bin/node /opt/homebrew/opt/node@*/bin/node /usr/local/opt/node@*/bin/node "$HOME"/.nvm/versions/node/*/bin/node; do
     if node_ok "$n"; then
       PATH="$(dirname "$n"):$PATH"
       export PATH

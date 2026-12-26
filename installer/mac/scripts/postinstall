@@ -1,0 +1,10 @@
+#!/bin/bash
+# Runs after the files are copied: keeps the Node.js for this Mac's chip, then opens Storyloom.
+dir="$HOME/Storyloom"; rt="$dir/runtime"
+chip=x64; [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] && chip=arm64
+mkdir -p "$rt/bin" && mv -f "$rt/node-$chip" "$rt/bin/node" || exit 1
+rm -f "$rt/node-arm64" "$rt/node-x64"
+# The list from an earlier Update Storyloom describes the old files.
+rm -f "$dir/.storyloom-files.json"
+[ -n "$COMMAND_LINE_INSTALL" ] || open "$HOME/Applications/Storyloom.app"
+exit 0

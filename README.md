@@ -7,23 +7,30 @@ The storyteller runs on **Ollama**, on your Mac's own chip and memory, so play c
 ## What you need
 
 - A Mac with macOS 14 (Sonoma) or newer. An Apple chip is much faster than Intel.
-- **Node.js 22 or newer** and **Ollama**. Setup sends you to their download pages if they're missing.
+- **Ollama**, the free app that runs the storyteller. Setup sends you to its download page if it's missing.
 - **Obsidian**, with a vault you want the notes in. It's optional: Storyloom can make a plain notes folder instead.
 
 This is the Mac version, from the `mac` branch. The Windows version is on the `main` branch.
 
 ## Setting it up
 
-1. Double-click the zip to unpack it, and move the folder somewhere permanent, for example your home folder.
-2. Open **Terminal** (press Command and Space, type Terminal, press Return).
-3. Type `bash` and a space, drag **`setup.command`** from the folder into the Terminal window, and press Return.
-4. Answer its questions. Pressing Return takes the suggested answer each time.
+1. Download **`Storyloom-<version>-Mac.pkg`** and double-click it.
+2. macOS says it can't check the installer, because it isn't signed with a paid Apple developer account yet. Press **Done**, not Move to Trash.
+3. Open **System Settings**, **Privacy & Security**, scroll down to Security, and press **Open Anyway** next to Storyloom's name. The button stays there for about an hour.
+4. Click through the installer. It needs no administrator password for itself.
+5. A Terminal window opens with Storyloom's setup. Answer its questions. Pressing Return takes the suggested answer each time.
 
-Setup sends you to the download page for **Node.js** and **Ollama** if they're missing and waits while you install them. Then it picks a model that fits your Mac and downloads it, asks which Obsidian vault to use, offers scene pictures, puts a **Storyloom** icon on your desktop, and offers to sign in to GitHub for updates.
+The installer brings its own Node.js. Setup sends you to the download page for **Ollama** if it's missing and waits while you install it. Then it picks a model that fits your Mac and downloads it, asks which Obsidian vault to use, offers scene pictures, and puts a **Storyloom** icon on your desktop.
+
+The program goes in the `Storyloom` folder in your home folder, and **Storyloom** in the Applications folder in your home folder opens it. **If you already have Storyloom there,** the installer updates it: settings, worlds and saves stay as they are, and the old program files are copied to `.storyloom-update-backup`.
+
+**Without the installer:** install Node.js 22 or newer, get this folder, open Terminal, type `bash` and a space, drag **`setup.command`** into the window, and press Return.
+
+**To remove Storyloom:** drag those two to the Trash. Move your `vault` folder out first if your stories are inside the Storyloom folder.
 
 **Play:** double-click **Storyloom** on your desktop. It opens Ollama if needed and shows the game in your browser. Keep its window open while you play, and close it to stop. If macOS asks whether Terminal may use a folder, or whether "node" may accept incoming connections (for playing on your phone), choose Allow.
 
-**Update:** press **Update Storyloom** in the app menu, or run `update.command` the way you ran setup. The repository is private, so the Mac signs in with a read-only GitHub token that setup helps you make. It's kept in the Mac's Keychain, not in `config.json`, and it lasts a year; `update.command` helps you replace it. Git isn't needed.
+**Update:** press **Update Storyloom** in the app menu, or run `update.command` in Terminal: type `bash` and a space, drag the file in, and press Return. No sign-in and no Git needed.
 
 **Which model setup suggests:**
 
@@ -40,16 +47,16 @@ Setup sends you to the download page for **Node.js** and **Ollama** if they're m
 - **Scene pictures** need an Apple chip and at least 16 GB of memory. They take longer to draw than on an NVIDIA card, so Storyloom waits up to 10 minutes for one. On Macs under 48 GB it frees the storyteller's memory before each picture.
 - **Closing the lid** pauses everything, long scans included. They carry on when the Mac wakes up.
 
-**If macOS won't open a file you double-click:** it does that with files from the internet. The `bash` and drag way above always works. Or open **System Settings**, **Privacy & Security**, scroll down, and press **Open Anyway** next to the file's name. The desktop icon is made on your Mac, so it opens normally.
+**If macOS won't open a file you double-click:** it does that with files from the internet. Open **System Settings**, **Privacy & Security**, scroll down, and press **Open Anyway** next to the file's name.
 
 ## Updating Storyloom
 
-You don't need to run setup again for a new version. In **Settings** on the start menu (or the menu in a story), under **Program**, press **Update Storyloom**, or run `update.command` in Terminal, the way you ran setup. Storyloom checks for a newer version when it starts and shows a note on the start menu when one is out, with what changed.
+You don't need to run setup again for a new version. In **Settings** on the start menu (or the menu in a story), under **Program**, press **Update Storyloom**, or run `update.command` in Terminal. Storyloom checks for a newer version when it starts and shows a note on the start menu when one is out, with what changed.
 
 - **What changes:** only the program's own files. `config.json`, your vault (stories, worlds, saves, scans), and anything else that isn't part of the program stay as they are. If you edited a program file yourself, the old copy is saved in `.storyloom-update-backup` first.
 - **Restarting:** Storyloom restarts itself with the new version and the page reloads. If it doesn't come back, close the Storyloom window and start it again.
 - **Where updates come from:** the `mac` branch of the GitHub repository. A copy never goes back to an older version.
-- **Signing in:** the repository is private, so Storyloom uses the read-only GitHub token that setup helps you make. It's kept in the Mac's Keychain.
+- **Signing in:** not needed. If you point `update.repo` at a private repository, `update.command` helps you add a read-only GitHub token, which is kept in the Mac's Keychain.
 - Settings in `config.json` under `update`: `repo` (whats-a-script/Storyloom), `branch` (mac), `method` (git or zip), `token`, and `check` (false stops the check at startup).
 
 ## Picking a model
@@ -308,6 +315,10 @@ The only thing that can be lost is a turn that was still being written when the 
 ## Trying it without any AI
 
 Set `"backend": "demo"` in `config.json` to check that everything works. The storyteller then writes canned text.
+
+## Making the installers
+
+Every push that changes `installer/` builds and tests both installers on GitHub, and the finished files are under Artifacts on the run's page. The Mac program comes from the commit itself, and the Windows program from the `main` branch. On your own computer, run `bash installer/mac/build.sh` on a Mac, or `bash installer/windows/build.sh` in Git Bash on Windows with Inno Setup 6. The icons are in `installer/icon/`.
 
 ## Files
 
