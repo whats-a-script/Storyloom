@@ -2,6 +2,9 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v29
+- **Realistic photo pictures:** a new Picture look choice in the menu, under Scene pictures: the world's own art style, or a realistic photo of the scene. If ComfyUI has the free Photoreal Prompt Builder pack, Storyloom writes its picture prompts with it and starts out on Realistic photo. Without the pack nothing changes until you pick it, and it needs nothing extra installed.
+
 ## v28
 - **No more repeating:** the storyteller could get stuck and write the same sentences and paragraphs over and over. Storyloom now turns on Ollama's guard against repeats, takes out the ones that still get through while the text is written, and stops the storyteller when it goes round in circles. Short lines, what people say and lines you asked for can still come back.
 - Stories that already have repeats in them recover: the storyteller no longer reads those repeats back when it writes the next turn. The long-term summary, which it reads every turn, now sticks to facts, so stock lines don't live on there either. Your saved turns are not changed.
