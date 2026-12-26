@@ -47,7 +47,7 @@ TEXT
   awk -v h="## $tag" '$0 == h { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md
   echo "## File checksums (SHA-256)"
   echo
-  (cd "$out" && for f in *; do echo "- \`$f\`: \`$(sha256sum < "$f" | cut -d ' ' -f 1)\`"; done)
+  (cd "$out" && for f in Storyloom-*; do echo "- \`$f\`: \`$(sha256sum < "$f" | cut -d ' ' -f 1)\`"; done)
 } > "$out/notes.md"
 
 if [ "$check" = --check ]; then cat "$out/notes.md"; ls -l "$out"; exit 0; fi
