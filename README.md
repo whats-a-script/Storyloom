@@ -81,7 +81,7 @@ Setup also lowers the context to 6144, sends a little less memory each turn, and
 Any model from https://ollama.com/library works. Bigger models write better stories but take longer per turn.
 
 Other settings under `"ai"`:
-- `numCtx`: how much text the model can read at once (8192 is a good start; raise it for long stories if your GPU has room).
+- `numCtx`: how much text the model can read at once (8192 is a good start; raise it for long stories if your GPU has room). Storyloom measures each turn and leaves out the least important memory until it fits; the Storyloom window says when it does.
 - `numGpu`: leave it `null` so Ollama decides. Set a number to force how many layers go on the GPU.
 - `numThread`: how many processor cores the model uses (`null` lets Ollama decide; setup sets it on PCs without a graphics card).
 - `keepAlive`: how long the model stays loaded between turns (`"30m"`), so turns stay fast.
@@ -239,7 +239,7 @@ If the Storyloom folder syncs between computers (OneDrive, for example), each PC
 The objective starts secret: the storyteller knows it and leaves clues, and you find it as you play. The setup screen has a box to show it from the start instead, and the character panel has **Reveal objective** if you want to see it mid-story. It shows once the story ends either way. On your Obsidian Home note it reads "secret" until you reveal it. A world file can set `hide_objective: false` to show it by default. The objective is still written in the world file itself, so skip that section if you don't want spoilers.
 
 ## Directing the story
-Directions have no word limit, and line breaks are kept, so you can write out a whole scene or a list of what should happen. Very long directions do take up more of the storyteller's context each turn.
+Directions have no fixed word limit, and line breaks are kept, so you can write out a whole scene or a list of what should happen. A very long direction leaves less room for the story's memory that turn. If it can't fit at all, Storyloom says about how many words do before anything is written, and **Edit it first** gives you your text back. With the usual settings (`numCtx` 8192) that is roughly 3,000 words or more; on a PC without a graphics card (6144) it is less.
 
 
 You can act, steer the story, or both in the same turn.
@@ -329,6 +329,7 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 
 - `server.js`: the local server
 - `lib/engine.js`: rules, prompts, dice and memory paging
+- `lib/fit.js`: keeps each turn within what the model can read at once
 - `lib/notes.js`: writes the Obsidian notes and reads your edits
 - `lib/store.js`: saving, backups, recovery and live file watching
 - `lib/ai.js`: Ollama, Claude and demo storytellers
