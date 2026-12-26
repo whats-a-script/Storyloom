@@ -355,6 +355,7 @@ Please read sections 9 to 11 closely. They limit your right to recover money fro
 You must be at least 18 years old, and able to enter a binding contract where you live. If you let someone else play on your computer or through the phone link, you are responsible for making sure they are 18 or older and for how they use it.
 2. Free personal use
 Storyloom is free. We give you permission to install it and play it for personal, non-commercial use. We keep all other rights in Storyloom. This permission ends if you break this agreement.
+All code, software, source code, story worlds, characters, artwork, design, documentation, and other creative works included in Storyloom are reserved. All rights are reserved by the maker/s, except for the limited personal-use permission above.
 3. All people and characters are fictional
 All people, characters, organizations and events in Storyloom’s stories are fictional or used fictitiously. Any resemblance to actual persons, living or dead, or to actual events or organizations is purely coincidental. Real places may be named as settings, but what happens there in a story is invented.
 This applies to the worlds included with Storyloom and to everything the AI writes or draws. The AI can produce a name, face or detail that happens to match a real person. That is not a statement of fact about that person, and must not be treated as one.
