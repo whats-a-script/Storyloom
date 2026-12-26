@@ -2,6 +2,11 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v30
+- **Pictures from Locally Uncensored:** Storyloom can now draw with the free Locally Uncensored (LU) app instead of ComfyUI. Pair the two with the code LU shows, in the menu under Scene pictures, and pick any image model you have in LU. On a Mac, LU draws without ComfyUI. On a PC, it runs ComfyUI for you.
+- **More detail in LU's pictures:** they are drawn at the size the model is made for, about twice as many pixels as the 1024 by 576 used with ComfyUI.
+- Fixed: with Realistic photo, every picture failed with "PHOTO_NEG is not defined".
+
 ## v29
 - **Realistic photo pictures:** a new Picture look choice in the menu, under Scene pictures: the world's own art style, or a realistic photo of the scene. If ComfyUI has the free Photoreal Prompt Builder pack, Storyloom writes its picture prompts with it and starts out on Realistic photo. Without the pack nothing changes until you pick it, and it needs nothing extra installed.
 
