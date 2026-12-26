@@ -64,7 +64,9 @@ Start-Sleep 1
 Set-Location $N
 $env:Path = "$N\runtime;$env:Path"
 $opener = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$N\runtime\open-browser.ps1`"", '-AfterSetup', '-Test' -RedirectStandardOutput "$env:TEMP\opened.txt" -PassThru -WindowStyle Hidden
-$out = (@('n') * 12) -join "`r`n" | powershell -NoProfile -ExecutionPolicy Bypass -File "$N\setup.ps1" -Model hermes3 -VaultPath "$N" -NoStart 2>&1 | Out-String
+# The answers: suggested model, no extra models, a vault inside Storyloom (create it), don't start yet, close.
+[IO.File]::WriteAllText("$env:TEMP\answers.txt", "`r`nn`r`nn`r`n`r`ny`r`nn`r`n`r`n")
+$out = cmd /c "`"$N\Storyloom.cmd`" < `"$env:TEMP\answers.txt`" 2>&1" | Out-String
 $out
 Check 'setup finishes' ($out -match 'All set')
 Check 'setup saved the settings' ((Test-Path "$N\config.json") -and ((Get-Content "$N\config.json" -Raw) -match 'hermes3'))
@@ -77,7 +79,7 @@ Set-Location $Repo; Stop-Storyloom
 $un = Get-ChildItem $N -Filter 'unins*.exe' | Select-Object -First 1
 Start-Process $un.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait; Start-Sleep 5
 Check 'uninstall removes the program' (-not (Test-Path "$N\server.js") -and -not (Test-Path "$N\runtime\node.exe"))
-Check 'uninstall keeps your settings and stories' ((Test-Path "$N\config.json") -and (Test-Path "$N\Storyloom\Worlds"))
+Check 'uninstall keeps your settings and stories' ((Test-Path "$N\config.json") -and (Test-Path "$N\vault\Storyloom\Worlds"))
 Check 'uninstall leaves the rest of your PATH alone' ((User-Path) -notlike "*$N\runtime*")
 if ($fails) { "`n$fails checks failed."; Get-Content "$env:TEMP\1.log", "$env:TEMP\3.log" -Tail 25; exit 1 }
 "`nAll checks passed."; exit 0
