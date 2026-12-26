@@ -2,6 +2,10 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v33
+- **Storyloom stays connected to Locally Uncensored:** you type LU's code once. Storyloom remembers the connection when it restarts and keeps it open while it runs. LU still asks for a new code after a day, when LU or its Remote restarts, and when Storyloom has been closed for a while (20 minutes to an hour).
+- **Clear the code:** a new button in Settings, under Scene pictures, forgets the connection so you can enter a new code. When a picture is skipped because the connection ended, a button under the story takes you there.
+
 ## v32
 - **A new logo:** a lotus that is half petals and half flame, with loom threads below it. It is on the start menu, next to the Storyloom name and on the browser tab.
 

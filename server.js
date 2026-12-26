@@ -87,7 +87,7 @@ const scans = new ScanJobs({
 scans.kick();
 
 /* ---------- helpers ---------- */
-const pub = e => ({ game: { id: e.id, dir: e.dir, world: e.meta.world, char: e.meta.char, st: e.meta.st, createdAt: e.meta.createdAt, updatedAt: e.meta.updatedAt, parentId: e.meta.parentId || null, branchFrom: e.meta.branchFrom ?? null, approx: !!e.approx }, turns: e.turns, canUndo: store.canUndo(e), recovered: e.recovered || null, pics: Object.fromEntries(store.pics(e)), painting: [...(e.painting || [])], picError: e.picError || null });
+const pub = e => ({ game: { id: e.id, dir: e.dir, world: e.meta.world, char: e.meta.char, st: e.meta.st, createdAt: e.meta.createdAt, updatedAt: e.meta.updatedAt, parentId: e.meta.parentId || null, branchFrom: e.meta.branchFrom ?? null, approx: !!e.approx }, turns: e.turns, canUndo: store.canUndo(e), recovered: e.recovered || null, pics: Object.fromEntries(store.pics(e)), painting: [...(e.painting || [])], picError: e.picError || null , picCode: !!e.picCode});
 const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
 const fail = (res, code, msg) => send(res, code, { error: msg });
 function body(req, limit = 2e6) {
@@ -241,10 +241,10 @@ async function saveToNotion(e, { secret = false, fresh = false } = {}) {
 
 // One picture at a time, so the graphics card isn't asked for two at once.
 let paintQueue = Promise.resolve();
-const imagesInfo = async () => ({ enabled: images.enabled, backend: images.backend, app: images.appName, canLeave: images.canLeaveLU, mode: images.mode, ...(await images.health()) });
+const imagesInfo = async () => ({ enabled: images.enabled, backend: images.backend, app: images.appName, canLeave: images.canLeaveLU, mode: images.mode, ...(await images.health()), paired: images.luPaired });
 function paint(e, t) {
   e.painting = e.painting || new Set(); if (e.painting.has(t.n)) return;
-  e.painting.add(t.n); e.picError = null; push({ type: 'picture', gameId: e.id, n: t.n, state: 'start' });
+  e.painting.add(t.n); e.picError = null; e.picCode = false; push({ type: 'picture', gameId: e.id, n: t.n, state: 'start' });
   paintQueue = paintQueue.then(async () => {
     try {
       if (!e.turns.some(x => x.n === t.n && x.at === t.at)) return;
@@ -252,7 +252,7 @@ function paint(e, t) {
       const r = await images.make(e.meta.world, cur.picOwn || cur.pic || cur.text.slice(0, 400), path.join(store.picDir(e), picFile(t.n, t.at)), { own: !!cur.picOwn });
       store.setTurnPic(e, t.n, { picUsed: r?.prompt || null, picAt: Date.now(), picDesc: null });
       store.writeNotes(e);
-    } catch (err) { e.picError = err.message; }
+    } catch (err) { e.picError = err.message; e.picCode = !!err.needCode; }
     finally { e.painting.delete(t.n); push({ type: 'picture', gameId: e.id, n: t.n, state: 'done' }); }
   });
 }
@@ -411,6 +411,7 @@ const server = http.createServer(async (req, res) => {
       setNotion({ token, workspace }); say('Connected to Notion.');
       return send(res, 200, { ok: true });
     }
+    if (p[0] === 'pictures' && p[1] === 'app' && M === 'GET') return send(res, 200, { images: await imagesInfo() });
     // Which app draws the pictures: Locally Uncensored, paired with its code, or the one used before it.
     if (p[0] === 'pictures' && p[1] === 'app' && M === 'POST') {
       if (!isLocal(req)) return fail(res, 403, `Change the picture app on the ${W.pc} that runs Storyloom.`);
@@ -418,7 +419,8 @@ const server = http.createServer(async (req, res) => {
       if (b.app === 'lu') {
         let set; try { set = await images.useLU(b.code); } catch (err) { return fail(res, 400, err.message); }
         saveMine(p => { p.images = { ...(p.images || {}), ...set }; }); say('Pictures are now drawn by Locally Uncensored.');
-      } else if (b.app === 'other') { const set = images.leaveLU(); saveMine(p => { p.images = { ...(p.images || {}), ...set }; }); say('Pictures are now drawn by the image app used before.'); }
+      } else if (b.app === 'clear') { await images.clearLU(); say('Cleared the connection to Locally Uncensored.');
+      } else if (b.app === 'other') { const set = await images.leaveLU(); saveMine(p => { p.images = { ...(p.images || {}), ...set }; }); say('Pictures are now drawn by the image app used before.'); }
       else return fail(res, 400, 'Unknown picture app.');
       return send(res, 200, { images: await imagesInfo() });
     }
