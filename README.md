@@ -47,7 +47,7 @@ Keep the Storyloom window open while you play. Close it or press Ctrl+C to stop.
 
 ## Updating Storyloom
 
-You don't need to run setup again for a new version. In the app menu, under **Program**, press **Update Storyloom**, or double-click `update.bat`. Storyloom checks for a newer version when it starts and shows a note on the home screen when one is out, with what changed.
+You don't need to run setup again for a new version. In **Settings** on the start menu (or the menu in a story), under **Program**, press **Update Storyloom**, or double-click `update.bat`. Storyloom checks for a newer version when it starts and shows a note on the start menu when one is out, with what changed.
 
 - **What changes:** only the program's own files. `config.json`, your vault (stories, worlds, saves, scans), and anything else that isn't part of the program stay as they are. If you edited a program file yourself, the old copy is saved in `.storyloom-update-backup` first.
 - **Restarting:** Storyloom restarts itself with the new version and the page reloads. If it doesn't come back, close the Storyloom window and start it again.
@@ -90,11 +90,23 @@ Other settings under `"ai"`:
 - `jsonMaxTokens` and `storyMaxTokens`: caps on how much the model writes per step, so a step can never run on forever.
 - `scanBackend`: set to `"claude"` to scan stories with Claude instead (much faster on a PC without a graphics card; it needs the Claude option below and sends the story to Anthropic).
 
+## The start menu
+
+Storyloom opens on a start menu. The arrow keys work there too.
+
+- **Continue** opens the story you played last, where you left it.
+- **New story** lists the worlds. Pick one, then your character.
+- **Load game** lists every story, newest first. **Continue** picks one up where you left it, **Saves** shows its named saves and rolling backups so you can go back to an earlier point, and **Delete** moves it to the trash folder.
+- **Make a world** goes to the box where you describe a world. To build one from a file or a story you have, press **Add story** on the same page.
+- **Settings** has the models, scene pictures, live background, Storyteller mode and updates. The menu inside a story has the same settings, plus what belongs to that story.
+
+The arrow at the top left of a story goes back to the start menu. Your story is already saved.
+
 ## Playing
 
 - **Take a turn** by tapping one of the three suggestions or typing your own action. While the storyteller writes, the send button turns into **Cancel**: it stops the turn and nothing is saved.
 - **Look back** with **Previous turn**, **Next turn** and **Skip to turn** under the action box. Looking back shows one turn at a time; **Return to present** takes you back. The present view shows the last 30 turns, with a button to show them all.
-- **Load game from this turn:** while looking back, this starts a second playthrough that continues from that turn. The story you came from isn't changed, and both show on the home screen.
+- **Load game from this turn:** while looking back, this starts a second playthrough that continues from that turn. The story you came from isn't changed, and both show under **Load game**.
 - **Regenerate** rewrites the latest turn. You can keep the same action or change the action and the direction first. Earlier versions are kept: use the arrows on the turn ("Version 2 of 3") to read them, and **Use this version** to put one back.
 - **Undo last turn** takes the latest turn back completely.
 - **Storyteller mode** (in the menu) adds **Edit text** and **Secret info** to every turn. Edit text rewrites what happened (the old text is kept with the turn). Secret info shows the storyteller's hidden plan at that turn.
@@ -132,7 +144,7 @@ Each story keeps its own stats in its save, so changing them never touches the w
 ## Saving, loading and exporting
 
 - **Save game** in the menu keeps a named save for good. **Load a save** lists your saves and the rolling backups.
-- **Ongoing games** goes back to the home screen, which lists every playthrough, newest first.
+- **Ongoing games** opens **Load game**, which lists every playthrough, newest first.
 - **Export story** saves one Markdown file with a `## Turn N` heading for each turn, in order. You can pick a range of turns and include each turn's secret info.
 - **Restart adventure** starts over with the same character (a backup is saved first; your notes and narrator settings stay).
 
@@ -185,7 +197,7 @@ You can turn a story you've written or saved (a long playthrough log works too) 
 - **Quick scan** reads 6 parts (the opening closely, then samples, always including the end) and shows the result straight away.
 - **Where the story stops** (the default) starts play right where the text ends. The story opens with the last passage of what you loaded, word for word (kept in the world file under "## Where the story stops"), the world's setting is that moment, and a story-so-far summary goes into the story's memory. Your first move picks up from there. **At the beginning** starts at the start of the story.
 
-While a whole-story scan runs, the home screen shows it under **Story scans**: the part it's on, the time so far and about how long is left. It reads the last parts first, so **Build the world now** can make a draft world (one that starts where the story stops) from what's been read so far; you can play that draft while the scan goes on, and the world is rebuilt when the scan finishes. The scan waits while the storyteller writes a turn, so playing and scanning don't slow each other down. **Rebuild** lets you switch a finished world between starting at the beginning and where the story stops, without reading the story again.
+While a whole-story scan runs, the **New story** page shows it under **Story scans**: the part it's on, the time so far and about how long is left. It reads the last parts first, so **Build the world now** can make a draft world (one that starts where the story stops) from what's been read so far; you can play that draft while the scan goes on, and the world is rebuilt when the scan finishes. The scan waits while the storyteller writes a turn, so playing and scanning don't slow each other down. **Rebuild** lets you switch a finished world between starting at the beginning and where the story stops, without reading the story again.
 
 What it found is written to `Storyloom/Scans/<title> (scan).md` in your vault as it goes: everyone in the story, places, groups, themes, how the world works, the story in brief and what happens part by part.
 
