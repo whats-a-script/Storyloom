@@ -511,7 +511,7 @@ function renderStart(){
   const g=games[0],w=g?g.world:worlds[0],n=games.length;
   $('#stArt').innerHTML=w?scene(w.look,w.title):'';
   $('#stGo').hidden=!g;if(g)$('#stGoS').textContent=`${g.world.title} · ${g.char.name}, turn ${g.st.turn}`;
-  $('#stLoad').disabled=!n;$('#stLoadS').textContent=n?`${n} ${n===1?'story':'stories'}, with their saves`:'No saved games yet';
+  $('#stLoad').disabled=!n;$('#stLoadS').textContent=n?n===1?'1 story, with its saves':`${n} stories, with their saves`:'No saved games yet';
   $('#stLine').textContent=`Storyloom ${ver(info.version)} · Storyteller: ${info.model}, ${info.ai?.note||''}`;
   $('#stMenu').hidden=false;$('#upNote').innerHTML=upNoteHTML();
 }
