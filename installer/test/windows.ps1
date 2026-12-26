@@ -10,7 +10,15 @@ function Install($log, $dir) {
   $a = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$log"); if ($dir) { $a += "/DIR=`"$dir`"" }
   (Start-Process $Exe -ArgumentList $a -Wait -PassThru).ExitCode
 }
-function Up($port) { for ($i = 0; $i -lt 45; $i++) { try { if ((Invoke-WebRequest "http://localhost:$port" -UseBasicParsing -TimeoutSec 2).Content -match 'Storyloom') { return $true } } catch {}; Start-Sleep 1 }; return $false }
+function Up($port) {
+  $why = ''
+  for ($i = 0; $i -lt 20; $i++) {
+    try { if ((Invoke-WebRequest "http://127.0.0.1:$port" -UseBasicParsing -TimeoutSec 5).Content -match 'Storyloom') { return $true } } catch { $why = $_.Exception.Message }
+    Start-Sleep 1
+  }
+  Write-Host "      last answer: $why"; netstat -ano | Select-String ":$port " | Out-Host
+  return $false
+}
 function Mine { (Get-FileHash "$S\config.json", "$S\vault\Storyloom\story.md", "$S\notes.txt").Hash -join ' ' }
 function Stop-Storyloom { Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\runtime\node.exe' } | Stop-Process -Force; Start-Sleep 2 }
 function User-Path { [string][Environment]::GetEnvironmentVariable('Path', 'User') }
@@ -34,6 +42,9 @@ $env:Path = ($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path (Join
 Check 'no other Node.js is in the way of the test' (-not (Get-Command node -ErrorAction SilentlyContinue))
 Start-Process "$S\Storyloom.cmd" -WorkingDirectory $S
 Check 'opening it starts Storyloom' (Up 3977)
+Check 'the browser opener reaches it (Windows PowerShell)' ((powershell -NoProfile -ExecutionPolicy Bypass -File "$S\runtime\open-browser.ps1" -Test) -eq "http://localhost:3977")
+$t = Measure-Command { $local = powershell -NoProfile -Command "try { (Invoke-WebRequest http://localhost:3977 -UseBasicParsing -TimeoutSec 2).StatusCode } catch { `$_.Exception.Message }" }
+"      setup's own check of http://localhost answers: $local ($([int]$t.TotalMilliseconds) ms with startup)"
 Check 'it uses the installed Node.js' ([bool](Get-Process node | Where-Object { $_.Path -eq "$S\runtime\node.exe" }))
 Stop-Storyloom
 
