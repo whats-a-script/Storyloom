@@ -1,5 +1,6 @@
 # Builds the Mac and Windows installers and tests each one on a real machine of its kind.
-# The finished files are under "Artifacts" on the run's page. Nothing is published.
+# The finished files are under "Artifacts" on the run's page. On the mac branch they also go onto a draft
+# release, which only the owner sees until they press Publish release.
 # The Mac program comes from this commit; the Windows program comes from the main branch.
 name: Installers
 on:
@@ -38,3 +39,21 @@ jobs:
         with: { name: Storyloom-Windows, path: dist/*.exe, if-no-files-found: error }
       - shell: pwsh
         run: ./installer/test/windows.ps1 (Get-Item dist/*.exe).FullName
+  release:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Check the download page's files and text
+        run: bash installer/release.sh dist --check
+      - name: Prepare the draft release
+        if: github.ref == 'refs/heads/mac'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash installer/release.sh dist
