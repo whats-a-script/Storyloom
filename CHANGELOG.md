@@ -2,6 +2,16 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v32
+- **A new logo:** a lotus that is half petals and half flame, with loom threads below it. It is on the start menu, next to the Storyloom name and on the browser tab.
+- Fixed: setup said Storyloom was "taking a while to start" and did not open the browser, even though it was running.
+
+## v31
+- **Start menu:** Storyloom now opens on a start menu: Continue your last story, New story, Load game, Make a world and Settings.
+- **Load game** lists every story, newest first. Continue one where you left it, open its saves and backups to go back to an earlier point, or delete it, without opening the story first.
+- **Settings before you play:** models, scene pictures, the live background, Storyteller mode and updates can be changed from the start menu, not only from inside a story.
+- Fixed: opening another story while a turn was still being written could leave Storyloom unable to write turns until the page was reloaded.
+
 ## v30
 - **Pictures now come from Locally Uncensored, not ComfyUI:** Storyloom draws with the free Locally Uncensored (LU) app. Pair the two with the code LU shows, in the menu under Scene pictures, and pick any image model you have in LU. LU installs its own copy of ComfyUI on a PC, so you do not need a separate one. Storyloom no longer uses ComfyUI itself or its Prompt Builder pack. Pictures you already have stay.
 - **More detail:** pictures are drawn at the size the model is made for, about twice as many pixels as before.
