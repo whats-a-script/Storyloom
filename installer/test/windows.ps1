@@ -66,7 +66,10 @@ $env:Path = "$N\runtime;$env:Path"
 $opener = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$N\runtime\open-browser.ps1`"", '-AfterSetup', '-Test' -RedirectStandardOutput "$env:TEMP\opened.txt" -PassThru -WindowStyle Hidden
 # The answers: suggested model, no extra models, a vault inside Storyloom (create it), don't start yet, close.
 [IO.File]::WriteAllText("$env:TEMP\answers.txt", "`r`nn`r`nn`r`n`r`ny`r`nn`r`n`r`n")
-$out = cmd /c "`"$N\Storyloom.cmd`" < `"$env:TEMP\answers.txt`" 2>&1" | Out-String
+Set-Content "$env:TEMP\first.cmd" "@call `"$N\Storyloom.cmd`" < `"$env:TEMP\answers.txt`" > `"$env:TEMP\setup.txt`" 2>&1"
+$first = Start-Process "$env:TEMP\first.cmd" -PassThru -WindowStyle Hidden   # -Wait would also wait for the browser opener
+Check 'the first start runs setup to its end' ($first.WaitForExit(60000))
+$out = [IO.File]::ReadAllText("$env:TEMP\setup.txt")
 $out
 Check 'setup finishes' ($out -match 'All set')
 Check 'setup saved the settings' ((Test-Path "$N\config.json") -and ((Get-Content "$N\config.json" -Raw) -match 'hermes3'))
