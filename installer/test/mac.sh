@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tests the Mac installer on a throwaway Mac (GitHub Actions):  mac.sh dist/Storyloom-<version>-Mac.pkg
 # It replaces ~/Storyloom, so it refuses to run anywhere else.
-set -uo pipefail
+set -u   # no pipefail: "curl | grep -q" would fail when grep stops reading early
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "Only for GitHub Actions: this replaces ~/Storyloom." >&2; exit 1; }
 cd "$(dirname "$0")/../.."
 pkg="$1"; S="$HOME/Storyloom"; app="$HOME/Applications/Storyloom.app"; fails=0
