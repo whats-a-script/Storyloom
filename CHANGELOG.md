@@ -2,6 +2,22 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v35
+- **Changes in the story now stick:** when your character changes for good (a new body, name, pregnancy, scar or job), Storyloom writes it down and the storyteller follows it from then on. Before, every turn was told the character as the world file first described them, so the storyteller kept going back to that.
+- **Edit character:** a new button in the character panel sets your character's name, pronouns and what is true about them now. It wins over the world's own text and works for stories you have already started.
+- **Facts about people, places and items last:** each note now keeps a list of facts that stays until the story really changes them. Before, the note was rewritten every turn and earlier facts were lost. You can see and edit the list in the Memory panel and in Obsidian.
+- **You can see what changed:** new facts about your character, and facts that are no longer true, are listed under the turn.
+- Fixed: a character called by first name or nickname was not recognized, so the storyteller did not get their note and could start a second one.
+
+## v34
+- **Long turns no longer make the storyteller forget:** when a turn was longer than the model can read at once, Ollama left out the beginning without saying so: the world's rules, your character and the story's memory. Storyloom now measures every turn first and leaves out the least important memory until it fits. Rules, character, storyteller notes and this turn's direction are always sent in full.
+- **A direction that is too long is caught before the turn starts:** Storyloom says about how many words fit, and **Edit it first** puts your text back in the boxes so nothing is lost.
+- Fixed: with Very long passages, the story's long-term summary could be written from only part of the turns.
+
+## v33
+- **Storyloom stays connected to Locally Uncensored:** you type LU's code once. Storyloom remembers the connection when it restarts and keeps it open while it runs. LU still asks for a new code after a day, when LU or its Remote restarts, and when Storyloom has been closed for a while (20 minutes to an hour).
+- **Clear the code:** a new button in Settings, under Scene pictures, forgets the connection so you can enter a new code. When a picture is skipped because the connection ended, a button under the story takes you there.
+
 ## v32
 - **A new logo:** a lotus that is half petals and half flame, with loom threads below it. It is on the start menu, next to the Storyloom name and on the browser tab.
 - Fixed: setup said Storyloom was "taking a while to start" and did not open the browser, even though it was running.
