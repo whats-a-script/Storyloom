@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Storyloom</title>
+<link rel="icon" type="image/svg+xml" href="/logo-small.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Literata:opsz,wght@7..72,400;7..72,600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
@@ -41,13 +42,13 @@ label{font-weight:700;font-size:14px;display:block;margin:0 0 6px}
 /* home */
 .top{display:flex;align-items:center;gap:10px;padding:calc(10px + var(--safe-t)) 16px 10px;max-width:1240px;margin:0 auto}
 .brand{font-family:var(--title);font-size:24px;font-weight:650;display:flex;gap:8px;align-items:center}
-.brand svg{width:30px;height:30px}
+.brand img{width:32px;height:32px}
 /* start menu */
 .start{position:relative;min-height:100dvh;display:flex;align-items:center;color:#fff;background:#16111e;overflow:hidden}
 .start::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,6,16,.86),rgba(10,6,16,.5) 45%,rgba(10,6,16,.08) 80%)}
 .start>.in{position:relative;z-index:1;width:min(440px,100%);margin-left:clamp(0px,8vw,140px);padding:calc(28px + var(--safe-t)) 20px calc(24px + var(--safe-b));display:grid;gap:18px}
 .start h1{font-size:clamp(44px,9vw,68px);display:flex;align-items:center;gap:14px}
-.start h1 svg{width:.9em;height:.9em;flex:none}
+.start h1 img{width:1.1em;height:1.1em;flex:none}
 .start .line{margin:0;font-size:14px;color:#e6deef;overflow-wrap:anywhere}
 .start nav{display:grid;gap:8px}
 .start nav button{display:block;width:100%;min-height:58px;text-align:left;padding:9px 18px;border-radius:14px;border:1px solid rgba(255,255,255,.22);background:rgba(18,12,28,.66);color:#fff}
@@ -238,7 +239,7 @@ body.livebg #feed .turn{background:color-mix(in srgb,var(--bg) 87%,transparent);
 <div id="start" class="view start">
   <div id="stArt"></div>
   <div class="in">
-    <h1><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="4" width="28" height="24" rx="6" fill="var(--acc)"/><path d="M8 20c4-8 8 4 16-6M8 13c5 6 9-6 16 4" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>Storyloom</h1>
+    <h1><img src="/logo.svg" alt="">Storyloom</h1>
     <nav id="stMenu" aria-label="Start menu" hidden>
       <button type="button" id="stGo"><b>Continue</b><span id="stGoS"></span></button>
       <button type="button" id="stNew"><b>New story</b><span>Choose a world and a character</span></button>
@@ -262,7 +263,7 @@ body.livebg #feed .turn{background:color-mix(in srgb,var(--bg) 87%,transparent);
 <div id="home" class="view" hidden>
   <div class="top">
     <button class="icon" data-start aria-label="Main menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="4" width="28" height="24" rx="6" fill="var(--acc)"/><path d="M8 20c4-8 8 4 16-6M8 13c5 6 9-6 16 4" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>Storyloom</div>
+    <div class="brand"><img src="/logo-small.svg" alt="">Storyloom</div>
   </div>
   <div class="wrap">
     <section class="block" id="scanSec" hidden>
