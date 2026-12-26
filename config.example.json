@@ -32,14 +32,13 @@
   },
   "images": {
     "backend": "none",
-    "url": "http://127.0.0.1:8000",
+    "url": "",
     "mode": "key",
     "look": "auto",
     "width": 1024,
     "height": 576,
     "steps": 24,
     "cfg": 6.5,
-    "checkpoint": "",
     "unloadOllama": false,
     "timeoutSec": 240
   }

@@ -241,6 +241,7 @@ async function saveToNotion(e, { secret = false, fresh = false } = {}) {
 
 // One picture at a time, so the graphics card isn't asked for two at once.
 let paintQueue = Promise.resolve();
+const imagesInfo = async () => ({ enabled: images.enabled, backend: images.backend, app: images.appName, canLeave: images.canLeaveLU, mode: images.mode, ...(await images.health()) });
 function paint(e, t) {
   e.painting = e.painting || new Set(); if (e.painting.has(t.n)) return;
   e.painting.add(t.n); e.picError = null; push({ type: 'picture', gameId: e.id, n: t.n, state: 'start' });
@@ -358,7 +359,7 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => { clearInterval(ping); clients.delete(res); }); return;
     }
     if (p[0] === 'state' && M === 'GET') {
-      return send(res, 200, { info: { platform: MAC ? 'mac' : 'pc', backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: { enabled: images.enabled, backend: images.backend, mode: images.mode, ...(await images.health()) }, version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
+      return send(res, 200, { info: { platform: MAC ? 'mac' : 'pc', backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: await imagesInfo(), version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
     }
     if (p[0] === 'update') {
       if (!isLocal(req)) return fail(res, 403, `Updates can only be started on the ${W.pc} that runs Storyloom.`);
@@ -378,12 +379,16 @@ const server = http.createServer(async (req, res) => {
       const b = await body(req);
       if (b.imageMode !== undefined) {
         if (!MODES.includes(b.imageMode)) return fail(res, 400, 'Unknown picture setting.');
-        if (!images.enabled && b.imageMode !== 'off') return fail(res, 400, `Pictures need an image generator such as ComfyUI. Run ${W.setup} again and say yes to pictures, or see the README.`);
+        if (!images.enabled && b.imageMode !== 'off') return fail(res, 400, 'Pictures need Locally Uncensored. Pair it first, in the menu under Scene pictures.');
         images.mode = b.imageMode; saveMine(p => { p.images = { ...(p.images || {}), mode: b.imageMode }; });
       }
       if (b.imageLook !== undefined) {
         if (!LOOKS.includes(b.imageLook)) return fail(res, 400, 'Unknown picture look.');
         images.look = b.imageLook; saveMine(p => { p.images = { ...(p.images || {}), look: b.imageLook }; });
+      }
+      if (b.luModel !== undefined) {
+        if (typeof b.luModel !== 'string' || b.luModel.length > 200) return fail(res, 400, 'That model name is not valid.');
+        images.luModel = b.luModel; saveMine(p => { p.images = { ...(p.images || {}), luModel: b.luModel }; });
       }
       if (b.models && typeof b.models === 'object') {
         const ok = v => typeof v === 'string' && (v === '' || /^[\w.:\/-]{1,80}$/.test(v));
@@ -405,6 +410,17 @@ const server = http.createServer(async (req, res) => {
       const { workspace } = await notionFor(token).me();
       setNotion({ token, workspace }); say('Connected to Notion.');
       return send(res, 200, { ok: true });
+    }
+    // Which app draws the pictures: Locally Uncensored, paired with its code, or the one used before it.
+    if (p[0] === 'pictures' && p[1] === 'app' && M === 'POST') {
+      if (!isLocal(req)) return fail(res, 403, `Change the picture app on the ${W.pc} that runs Storyloom.`);
+      const b = await body(req);
+      if (b.app === 'lu') {
+        let set; try { set = await images.useLU(b.code); } catch (err) { return fail(res, 400, err.message); }
+        saveMine(p => { p.images = { ...(p.images || {}), ...set }; }); say('Pictures are now drawn by Locally Uncensored.');
+      } else if (b.app === 'other') { const set = images.leaveLU(); saveMine(p => { p.images = { ...(p.images || {}), ...set }; }); say('Pictures are now drawn by the image app used before.'); }
+      else return fail(res, 400, 'Unknown picture app.');
+      return send(res, 200, { images: await imagesInfo() });
     }
     if (p[0] === 'pictures' && p[1] === 'test' && M === 'POST') {
       const file = path.join(store.root, '.storyloom-test.png'); try { fs.rmSync(file, { force: true }); } catch {}
@@ -481,8 +497,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (p[2] === 'picture' && M === 'POST') {
         const b = await body(req), draw = b.draw !== false, n = +b.n, t = e.turns.find(x => x.n === n); if (!t) return fail(res, 404, 'That turn was not found.');
-        // ComfyUI may have been started or installed since setup, so look for it before giving up.
-        if (draw && !images.enabled && !(await images.locate())) return fail(res, 400, 'Storyloom couldn\'t find ComfyUI. Start ComfyUI, wait until it has finished loading, then try again. If you don\'t have it yet, see Scene pictures in the README. You can still save the description for the story.');
+        if (draw && !images.enabled && !(await images.locate())) return fail(res, 400, images.notAnswering() + ' You can still save the description for the story.');
         // The player's own description of what to draw ('' goes back to the story's own), and their character's look.
         // With steer, the description is also true in the story and shapes the next passage; draw: false only saves it.
         if (typeof b.prompt === 'string') { const own = b.prompt.replace(/\s+/g, ' ').trim().slice(0, 800) || null; store.setTurnPic(e, n, { picOwn: own, picSteer: own && b.steer === true ? true : null }); store.writeNotes(e); }
