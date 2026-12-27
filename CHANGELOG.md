@@ -2,6 +2,12 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v36
+- **A disclaimer to agree to before you play:** the first time Storyloom opens, it shows a short notice and the full disclaimer and liability waiver, with **I agree, and I am 18 or older**. It asks once on each computer, and again only if the text changes. You agree on the computer that runs Storyloom, and your phone follows. Read it again any time in Settings, under **Program**.
+- **Obsidian is now optional in setup:** setup offers a plain folder inside Storyloom first, so you can play without Obsidian. If you already keep your notes in a vault, that stays the first choice.
+- **Works offline:** the fonts now come with Storyloom instead of being loaded from Google.
+- **Better with screen readers:** each passage is read once, when it is finished, instead of piece by piece while it is written.
+
 ## v35
 - **Changes in the story now stick:** when your character changes for good (a new body, name, pregnancy, scar or job), Storyloom writes it down and the storyteller follows it from then on. Before, every turn was told the character as the world file first described them, so the storyteller kept going back to that.
 - **Edit character:** a new button in the character panel sets your character's name, pronouns and what is true about them now. It wins over the world's own text and works for stories you have already started.
