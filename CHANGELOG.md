@@ -2,6 +2,13 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v38
+- **Longer memory:** every 25 turns or so is now a chapter with its own summary, and finished chapters are folded into one summary of the whole story. Before, one summary of about 220 words had to hold everything, so early events faded in long stories. Your stories keep the summary they have as their first chapter.
+- **The events that matter to the scene:** each event is now weighed from 1 to 5. The storyteller gets the ones that weigh most, are recent, or are about the people and things in the scene, instead of the last 20. Events you star always come first.
+- **Read and edit the chapters** in the Memory panel under **Story so far**, or in `Summary.md` in Obsidian.
+- **Find memories by meaning (optional, off):** turn it on in Settings, under **Memory**, and "the man who betrayed me" can find the right event even when no word matches. It downloads a small extra model of about 0.3 GB.
+- Fixed: undoing far back could leave things in the summary that no longer happened.
+
 ## v37
 - **That's not right:** a new button under each turn shows everything that turn put in the records: things gained and lost, health, facts about you and others, new notes, the objective and the event log. Take back what is wrong or change the words, and add something you have that was missed. Undo and starting from an earlier turn keep your correction.
 - **Merge two notes about the same person:** open a note in the Memory panel and choose **Merge with another note**. Their facts are joined, and the storyteller knows both names from then on.
