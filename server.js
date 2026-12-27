@@ -17,6 +17,7 @@ import { skillsOf, findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
 import { cleanFacts, newName, heroNow, withHero, MAX_FACTS, MAX_HERO } from './lib/facts.js';
 import { chaptersOf, foldChapter, closeChapter } from './lib/chapters.js';
+import { STAKES } from './lib/stakes.js';
 import { nextToPlan, whoActs, goalPrompt, goalForm, saveGoal, spend, moveGoal } from './lib/goals.js';
 import { closest, MEANING_MODEL } from './lib/meaning.js';
 import { BACKDROPS, MOODS, stateForm, judgeForm, mergeNotes, turnRecords, correctTurn } from './lib/records.js';
@@ -207,7 +208,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     }
     if (!text) throw new Error('The storyteller returned nothing. Try again.');
     out({ type: 'status', text: 'Updating memory…' });
-    let j = null; try { j = (await sendFitted(cut => statePrompt(g, action, ev, text, direct, steerOf(e.turns), cut), ai.room?.(800), p => ai.json(p, ac.signal, { whole: true, form: stateForm(g, factCount(g, text)) }))).got; } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
+    let j = null; try { j = (await sendFitted(cut => statePrompt(g, action, ev, text, direct, steerOf(e.turns), cut), ai.room?.(800), p => ai.json(p, ac.signal, { whole: true, form: stateForm(g, factCount(g, text), ev) }))).got; } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
     if (ac.signal.aborted) throw stopped();
     const turn = { n, action: action || null, direct: direct || null, keep: !!(direct && keep), ev, text, ch: null, at: Date.now(), ...(resume ? { resumed: true } : {}) };
     turn.ch = applyState(g, j, n, text, ev, [action, direct].filter(Boolean).join('\n')); g.st.turn = n;
@@ -392,6 +393,8 @@ function memoryOp(e, b) {
   else if (b.op === 'chapter') { s.chapters = chaptersOf(s).map(c => ({ ...c })); const c = s.chapters[+b.i]; if (!c) throw new Error('That chapter was not found.'); c.text = String(b.text || '').slice(0, 2500); }
   else if (b.op === 'key') { const ev = m.events.find(x => x.n === +b.n); if (ev) { ev.key = !!b.on; if (b.on) ev.star = true; else { delete ev.star; if (ev.weight > 3) ev.weight = 3; } } }
   else if (b.op === 'delEnt') { const k = m.ents.findIndex(x => x.name === b.name); if (k >= 0) m.ents.splice(k, 1); }
+  else if (b.op === 'stakes') { if (!Object.hasOwn(STAKES, b.value)) throw new Error('Unknown stakes.'); s.stakes = b.value; }
+  else if (b.op === 'costDel') s.costs = (s.costs || []).filter((_, i) => i !== +b.i);
   else if (b.op === 'agenda') { if (b.on) delete s.agendaOff; else s.agendaOff = true; }
   else if (b.op === 'mergeEnt') mergeNotes(s, String(b.name), String(b.into));
   else if (b.op === 'putEnt') {
@@ -569,6 +572,7 @@ const server = http.createServer(async (req, res) => {
       if (!p[1] && M === 'POST') {
         const b = await body(req); const w = findWorld(b.world); if (!w) return fail(res, 400, 'That world was not found.');
         const e = store.create(w, sanitizeChar(w, b.char), b.narrator ? normNarrator(b.narrator, w) : null, typeof b.hideObj === 'boolean' ? b.hideObj : null); if (b.stats === true && (e.meta.st.stats?.rolls === false || e.meta.st.stats?.health === false)) { for (const st of [e.meta.st, e.meta.initial]) { delete st.stats.rolls; delete st.stats.health; } store.snapshot(e); }
+        if (Object.hasOwn(STAKES, b.stakes)) { for (const st of [e.meta.st, e.meta.initial]) st.stakes = b.stakes; store.snapshot(e); }
  if (b.mode === 'story' || b.mode === 'rpg') { for (const st of [e.meta.st, e.meta.initial]) { st.stats = { ...(st.stats || {}) }; if (b.mode === 'story') st.stats.rolls = false; else delete st.stats.rolls; } store.snapshot(e); }
  if (b.stats === false) { for (const st of [e.meta.st, e.meta.initial]) st.stats = { ...(st.stats || {}), rolls: false, health: false }; store.snapshot(e); }
  if (b.goals === false || b.objMode === 'none') { for (const st of [e.meta.st, e.meta.initial]) { st.goals.on = false; if (b.objMode === 'none') { st.noObj = true; st.objective = ''; } } store.snapshot(e); } return send(res, 200, pub(e));
