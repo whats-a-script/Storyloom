@@ -2,6 +2,10 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v39
+- **People with goals of their own:** up to six characters you have met more than once each get something they want, a next step and something they refuse to do. Every few turns one of them takes that step, so the world moves without waiting for you. You see what they do, not why.
+- **See and change the goals** in Storyteller mode: they are in the Memory panel under **What people want**, and in each character's note. The same place has a switch to turn this off for a story. The goals are kept out of your Obsidian notes so they don't spoil anything.
+
 ## v38
 - **Longer memory:** every 25 turns or so is now a chapter with its own summary, and finished chapters are folded into one summary of the whole story. Before, one summary of about 220 words had to hold everything, so early events faded in long stories. Your stories keep the summary they have as their first chapter.
 - **The events that matter to the scene:** each event is now weighed from 1 to 5. The storyteller gets the ones that weigh most, are recent, or are about the people and things in the scene, instead of the last 20. Events you star always come first.
