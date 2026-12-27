@@ -85,7 +85,7 @@ Please note that we are not responsible for the use or misuse of Storyloom.
 
 BY PLAYING THIS GAME, YOU WAIVE ANY AND ALL LEGAL RIGHTS AND CLAIMS.
 
-TO THE FULLEST EXTENT THE LAW ALLOWS, YOU RELEASE AND WAIVE ALL CLAIMS AGAINST [LEGAL NAME], AND ANYONE WHO HELPED MAKE OR DISTRIBUTE STORYLOOM, THAT ARISE FROM YOUR USE OF STORYLOOM OR ITS AI-MADE CONTENT. THIS INCLUDES CLAIMS BASED ON OUR ORDINARY NEGLIGENCE.
+TO THE FULLEST EXTENT THE LAW ALLOWS, YOU RELEASE AND WAIVE ALL CLAIMS AGAINST THE MAKER/S OF STORYLOOM, AND ANYONE WHO HELPED MAKE OR DISTRIBUTE STORYLOOM, THAT ARISE FROM YOUR USE OF STORYLOOM OR ITS AI-MADE CONTENT. THIS INCLUDES CLAIMS BASED ON OUR ORDINARY NEGLIGENCE.
 
 ### 11. Limit of Liability
 
@@ -102,7 +102,6 @@ To the extent the law allows, you agree to cover the reasonable losses and legal
 ### 14. General terms
 
 - Changes: if we change this agreement in a way that matters, we will show you the new version and ask you to agree before you keep using updated versions.
-- Governing law: the laws of the State of [STATE] apply, without regard to its conflict-of-law rules. Disputes go to the state or federal courts located in [COUNTY], [STATE], unless the law where you live gives you the right to go elsewhere.
 - If part of this is invalid: the rest stays in effect, and the invalid part applies as far as the law allows.
 - Whole agreement: this is the whole agreement between you and us about Storyloom. Not enforcing a part of it doesn’t waive that part.
 - Contact: the maker via github

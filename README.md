@@ -37,7 +37,7 @@ The `-ExecutionPolicy Bypass` part lets this one script run without changing you
 4. **Double-click `start.bat` once.** It creates `config.json` and starts the game, using a `vault` folder inside the Storyloom folder because it doesn't know another place yet. If that suits you, skip steps 5, 6 and 8. Otherwise close the window.
 5. **Open `config.json` in Notepad** and set `vaultPath` to your vault folder. Use double backslashes, like this:
    ```
-   "vaultPath": "C:\\Users\\Charles\\Documents\\Obsidian\\MyVault",
+   "vaultPath": "C:\\Users\\YOUR-NAME\\Documents\\Obsidian\\MyVault",
    ```
    If you pulled a different model, change `"model"` to match.
 6. **Double-click `start.bat` again** and open http://localhost:3000 in your browser.
