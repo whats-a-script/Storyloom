@@ -1,6 +1,6 @@
 # Storyloom
 
-An AI story adventure game that runs on your own Mac. You type any action, the game rolls a d24 plus your character's skill against a target number, and the storyteller writes what happens. The game's memory (characters, places, items, factions, a dated event log and the story so far) is a set of linked notes kept live in your Obsidian vault. Edit a note in Obsidian, save it, and the next turn uses your change.
+An AI story adventure game that runs on your own Mac. You type any action, the game rolls a d24 plus your character's skill against a target number, and the storyteller writes what happens. The game's memory (characters, places, items, factions, a dated event log and the story so far) is a set of linked notes kept live in a folder on your Mac. Open that folder in Obsidian, a free notes app, to browse them. Edit a note, save it, and the next turn uses your change.
 
 The storyteller runs on **Ollama**, on your Mac's own chip and memory, so play costs nothing. Claude can be used instead if you'd rather (see below).
 
@@ -8,7 +8,8 @@ The storyteller runs on **Ollama**, on your Mac's own chip and memory, so play c
 
 - A Mac with macOS 14 (Sonoma) or newer. An Apple chip is much faster than Intel.
 - **Ollama**, the free app that runs the storyteller. Setup sends you to its download page if it's missing.
-- **Obsidian**, with a vault you want the notes in. It's optional: Storyloom can make a plain notes folder instead.
+
+Optional: **Obsidian**, a free notes app from https://obsidian.md, to read and edit your story's notes. Without it they are plain text files in a folder.
 
 This is the Mac version, from the `mac` branch. The Windows version is on the `main` branch.
 
@@ -20,7 +21,7 @@ This is the Mac version, from the `mac` branch. The Windows version is on the `m
 4. Click through the installer. It needs no administrator password for itself.
 5. A Terminal window opens with Storyloom's setup. Answer its questions. Pressing Return takes the suggested answer each time.
 
-The installer brings its own Node.js. Setup sends you to the download page for **Ollama** if it's missing and waits while you install it. Then it picks a model that fits your Mac and downloads it, asks which Obsidian vault to use, offers scene pictures, and puts a **Storyloom** icon on your desktop.
+The installer brings its own Node.js. Setup sends you to the download page for **Ollama** if it's missing and waits while you install it. Then it picks a model that fits your Mac and downloads it, asks where to keep your stories (a plain folder, or your Obsidian vault if you use one), offers scene pictures, and puts a **Storyloom** icon on your desktop.
 
 The program goes in the `Storyloom` folder in your home folder, and **Storyloom** in the Applications folder in your home folder opens it. **If you already have Storyloom there,** the installer updates it: settings, worlds and saves stay as they are, and the old program files are copied to `.storyloom-update-backup`.
 
@@ -331,6 +332,7 @@ Every push that changes `installer/` builds and tests both installers on GitHub,
 
 - `server.js`: the local server
 - `lib/engine.js`: rules, prompts, dice and memory paging
+- `TERMS.md`, `lib/terms.js`: the disclaimer and waiver, and the check that it was agreed to
 - `lib/facts.js`: what is true about the hero and everything in the story
 - `lib/fit.js`: keeps each turn within what the model can read at once
 - `lib/notes.js`: writes the Obsidian notes and reads your edits
@@ -347,3 +349,13 @@ Every push that changes `installer/` builds and tests both installers on GitHub,
 - `setup.command` and `lib/setup-mac.js`: the guided setup
 - `start.command`: starts Storyloom
 - `update.command`: updates Storyloom
+
+## Legal disclaimer
+
+Storyloom is a free AI story game for adults 18 and over. All people and characters in its stories are fictional, and any resemblance to real people is coincidental. An AI writes the stories and draws the pictures as you play, so they may be inaccurate, offensive or upsetting, and nobody reviews them first. Storyloom comes as is, with no warranty, and you use it at your own risk. By selecting I agree, you confirm you are 18 or older and accept the full Disclaimer and Liability Waiver, including its release of claims.
+
+The full disclaimer and liability waiver is in [TERMS.md](TERMS.md). Storyloom shows it the first time it opens, and again if it changes.
+
+## Fonts
+
+The game page uses Fraunces, Literata and DM Sans, which come with Storyloom under the SIL Open Font License (`public/fonts-license.txt`).

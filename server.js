@@ -21,6 +21,7 @@ import { Store, unTurn } from './lib/store.js';
 import { createUpdater } from './lib/updater.js';
 import { MAC, PLATFORM, W, thisComputer, profileKey, newProfileKey } from './lib/host.js';
 import { findToken } from './lib/mac.js';
+import { readTerms } from './lib/terms.js';
 import { createNotion, storyPages, TOKEN_PAGE } from './lib/notion.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -55,6 +56,11 @@ if (!cfg.vaultPath || !fs.existsSync(cfg.vaultPath) || /YOUR-NAME/.test(cfg.vaul
 }
 if (cfg.allowPhone && !raw.accessKey) { raw.accessKey = crypto.randomBytes(6).toString('hex'); atomicWrite(cfgFile, JSON.stringify(raw, null, 2)); }
 cfg.accessKey = raw.accessKey;
+
+// Nothing can be played until the disclaimer and waiver (TERMS.md) is agreed to on this computer, once for each version of it.
+const terms = readTerms(here); if (!terms) say('TERMS.md is missing or damaged, so Storyloom can\'t show its disclaimer. Update or reinstall Storyloom.');
+let agreed = prof.agreed?.terms || '';
+const mayPlay = () => !!terms && agreed === terms.id;
 
 let ai = createAI(cfg.ai);
 // When the image app turns up at another address (or for the first time), remember it for this PC.
@@ -378,11 +384,20 @@ const server = http.createServer(async (req, res) => {
       if (!/^[\w.-]+$/.test(file)) return fail(res, 404, 'Not found');
       const abs = path.join(here, 'public', file);
       if (!fs.existsSync(abs)) return fail(res, 404, 'Not found');
-      const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' }[path.extname(abs)] || 'application/octet-stream';
-      res.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-cache' }); return fs.createReadStream(abs).pipe(res);
+      const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.txt': 'text/plain', '.woff2': 'font/woff2' }[path.extname(abs)] || 'application/octet-stream';
+      res.writeHead(200, { 'content-type': /^(text|application|image\/svg)/.test(type) ? type + '; charset=utf-8' : type, 'cache-control': type === 'font/woff2' ? 'max-age=604800' : 'no-cache' }); return fs.createReadStream(abs).pipe(res);
     }
     if (!allowed(req, url)) return fail(res, 401, 'This device needs the access link shown in the Storyloom window on your ' + W.pc + '.');
     const p = url.pathname.split('/').filter(Boolean).slice(1), M = req.method;
+
+    if (p[0] === 'terms' && M === 'GET') return terms ? send(res, 200, { ...terms, agreed: mayPlay(), here: isLocal(req) }) : fail(res, 500, 'The disclaimer file (TERMS.md) is missing. Update or reinstall Storyloom.');
+    if (p[0] === 'terms' && M === 'POST') {
+      if (!isLocal(req)) return fail(res, 403, 'Agree on the computer that runs Storyloom first.');
+      const b = await body(req); if (!terms || b.id !== terms.id || b.adult !== true) return fail(res, 400, 'The disclaimer has changed. Reload the page and read it again.');
+      saveMine(p => { p.agreed = { terms: terms.id, version: updater.version(), at: new Date().toISOString() }; }); agreed = terms.id; say('The disclaimer was agreed to on this computer.');
+      return send(res, 200, { ok: true });
+    }
+    if (!mayPlay() && !['state', 'events', 'update'].includes(p[0]) && !(p[0] === 'scans' && !p[1] && M === 'GET')) return fail(res, 403, 'Read and agree to the disclaimer on the start menu first.');
 
     if (p[0] === 'events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' }); res.write(': hi\n\n');
@@ -390,7 +405,7 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => { clearInterval(ping); clients.delete(res); }); return;
     }
     if (p[0] === 'state' && M === 'GET') {
-      return send(res, 200, { info: { platform: MAC ? 'mac' : 'pc', backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: await imagesInfo(), version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
+      return send(res, 200, { info: { agreed: mayPlay(), platform: MAC ? 'mac' : 'pc', backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: await imagesInfo(), version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
     }
     if (p[0] === 'update') {
       if (!isLocal(req)) return fail(res, 403, `Updates can only be started on the ${W.pc} that runs Storyloom.`);
