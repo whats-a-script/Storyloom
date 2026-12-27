@@ -317,6 +317,7 @@ body.livebg #feed .turn{background:color-mix(in srgb,var(--bg) 87%,transparent);
         <fieldset class="modepick" style="border:0;padding:0;margin:10px 0 0;display:grid;gap:6px"><legend style="font-weight:700;margin-bottom:4px">How to play</legend>
           <label class="switch small"><input type="radio" name="sMode" value="story"> <span><b>Story mode:</b> no dice. The storyteller decides what happens.</span></label>
           <label class="switch small"><input type="radio" name="sMode" value="rpg" checked> <span><b>RPG mode:</b> risky actions roll a d24 plus your skill against a target.</span></label>
+          <div style="margin-top:10px"><label for="sStakes">Stakes</label><select id="sStakes"><option value="gentle">Gentle: you can't die, and setbacks are short</option><option value="fair" selected>Fair: the storyteller decides</option><option value="harsh">Harsh: failures leave injuries, debts or grudges</option></select></div>
           <span class="small muted">You can switch modes during play in Edit stats.</span></fieldset><p class="small muted" id="sStatsNote" hidden style="margin:2px 0 0"></p>
       </div>
     </div>
@@ -729,7 +730,7 @@ $('#sBack').onclick=()=>show('home');
 $('#begin').onclick=async()=>{
   if(stillWriting())return;
   $('#begin').disabled=true;
-  try{const r=await api('/api/games',{method:'POST',body:{world:{id:draftW.id},char:draftC,hideObj:$('#sHide').checked,goals:$('#sGoals').checked,mode:document.querySelector('[name=sMode]:checked')?.value||'rpg',objMode:$('#sObjOn').checked?($('#sHide').checked?'secret':'shown'):'none',narrator:{style:$('#sNar').value,person:$('#sPer').value,custom:$('#sNote').value,length:$('#sLen').value}}});prefs.length=$('#sLen').value;savePrefs();take(r);enterPlay();runTurn(null)}
+  try{const r=await api('/api/games',{method:'POST',body:{world:{id:draftW.id},char:draftC,hideObj:$('#sHide').checked,goals:$('#sGoals').checked,mode:document.querySelector('[name=sMode]:checked')?.value||'rpg',stakes:$('#sStakes').value,objMode:$('#sObjOn').checked?($('#sHide').checked?'secret':'shown'):'none',narrator:{style:$('#sNar').value,person:$('#sPer').value,custom:$('#sNote').value,length:$('#sLen').value}}});prefs.length=$('#sLen').value;savePrefs();take(r);enterPlay();runTurn(null)}
   catch(e){errBox(e.message);$('#begin').disabled=false}
 };
 
@@ -774,6 +775,7 @@ function changesHTML(ch){
   ch.tracked?.forEach(x=>b.push(`<span>${esc(x.name)}: ${esc(String(x.from))} → ${esc(String(x.to))}</span>`));
   ch.skills?.forEach(x=>b.push(`<span class="${x.delta>0?'gain':'loss'}">${esc(x.skill)} ${x.delta>0?'+':''}${x.delta}</span>`));
   if(ch.goal)b.push(`<span><b>Goal ${ch.goal.count} reached:</b> ${esc(ch.goal.done)}</span>`,`<span>${game?.st.hideObj?'A new secret goal begins.':'Next goal: '+esc(ch.goal.next||game?.st.objective||'')}</span>`);
+  ch.costs?.forEach(x=>b.push(`<span class="loss">Lasting ${esc(x.kind)}: ${esc(x.text)}</span>`));ch.costsEnded?.forEach(x=>b.push(`<span class="gain">No longer weighs on you: ${esc(x.text)}</span>`));
   if(ch.objective)b.push(`<span>${game?.st.hideObj&&!game?.st.ended?'Your secret goal changed':'New objective'}</span>`);
   const shows=(ch.triggers||[]).filter(t=>t.show).map(t=>`<div class="tmsg">${esc(t.show)}</div>`).join('');
   return shows+(b.length?`<div class="changes">${b.join('')}</div>`:'');
@@ -953,12 +955,14 @@ function renderPanel(){
     ${V.health?`<div><div class="row" style="justify-content:space-between"><h3 style="margin:0">Health</h3><b>${s.health} / 10</b></div><div class="hp" style="margin-top:8px"><i style="width:${s.health*10}%"></i></div></div>`:''}
     <div><div class="row" style="justify-content:space-between"><h3 style="margin:0">Skills</h3><button class="btn sm" id="editStats">Edit stats</button></div>${V.rolls&&V.skills.length?'':`<p class="small muted" style="margin:6px 0">Story mode: no dice rolls. Skills still shape what the storyteller writes.</p>`}<div class="skills">${V.skills.map(([k,v])=>`<div class="sk"><div><div class="nm">${esc(k)}</div><div class="lv">${v} · ${LABELS[v]}${V.rolls?` · ${sgn((v-1)*2)}`:''}</div></div>${pips(v)}</div>`).join('')}</div>${V.rolls&&V.skills.length?`<p class="small muted" style="margin:6px 0 0">Checks roll a d${V.die} plus the skill's modifier against a target number.</p>`:''}</div>
     <div><h3>Inventory</h3>${s.inv.length?`<div class="chips">${s.inv.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`:'<p class="muted small" style="margin:0">Empty</p>'}</div>
+    ${(s.costs||[]).length?`<div><h3>What still weighs on you</h3><ul class="list">${s.costs.map((x,i)=>`<li><span>${esc(x.text)}<br><small>${esc(x.kind[0].toUpperCase()+x.kind.slice(1))}${x.clears?`. Ends with: ${esc(x.clears)}`:''}</small></span><button data-cost="${i}" aria-label="Remove: ${esc(x.text)}">×</button></li>`).join('')}</ul></div>`:''}
+    <div><label for="cStakes"><h3 style="margin:0 0 6px">Stakes</h3></label><select id="cStakes">${[['gentle','Gentle: you can\'t die'],['fair','Fair'],['harsh','Harsh: failures leave marks']].map(([v,l])=>`<option value="${v}" ${v===(s.stakes||'fair')?'selected':''}>${l}</option>`).join('')}</select></div>
     <div><h3>Objective</h3>${s.noObj?`<p class="muted" style="margin:0">None: free play. The story follows your lead.</p><button class="btn sm" id="objOnBtn" style="margin-top:8px">Add the world's objective</button>`:`${objOf(s)?`<p style="margin:0">${esc(s.objective)}</p>`:`<p class="muted" style="margin:0">Secret. You will find it as you play.</p><button class="btn sm" id="revealObj" style="margin-top:8px">Reveal objective</button>`}<button class="btn sm ghost" id="objOffBtn" style="margin-top:8px">Play without an objective</button>
       ${s.goals?.done?.length?`<p class="small" style="margin:8px 0 0"><b>Goals reached (${s.goals.done.length}):</b></p><ol class="small" style="margin:4px 0 0;padding-left:20px">${s.goals.done.map(d=>`<li>${esc(d.objective)} <span class="muted">(turn ${d.n})</span></li>`).join('')}</ol>`:''}
       <label class="switch small" style="margin-top:8px"><input type="checkbox" id="goalsOn" ${s.goals?.on?'checked':''}> Keep the story going: when I reach a goal, a new one grows out of the story</label>`}</div>
     ${(()=>{const tr=game.world.tracked||[];const vis=tr.filter(t=>(t.shown||prefs.storyteller)&&!V.trackedOff.includes(t.name));return vis.length?`<div><h3>Tracked</h3><div class="chips">${vis.map(t=>`<span class="chip" title="${esc(t.desc||'')}">${esc(t.name)}: ${esc(String(s.tracked?.[t.name]??t.start))}${t.shown?'':' (hidden)'}</span>`).join('')}</div></div>`:''})()}
-    <div><h3>Location</h3><p style="margin:0">${esc(s.location||'Unknown')}</p></div>
-    <p class="small muted" style="margin:0">Rolls: skill plus one six-sided die, against difficulty plus 3. Meet it to succeed, miss by 1 or 2 for a partial success.</p>`;
+    <div><h3>Location</h3><p style="margin:0">${esc(s.location||'Unknown')}</p></div>`;
+    $('#cStakes').onchange=e=>mem({op:'stakes',value:e.target.value});
     return;
   }
   const m=s.mem,ix=new Map(m.events.map((e,i)=>[e,i]));
@@ -983,6 +987,7 @@ function renderPanel(){
 $('#pBody').addEventListener('click',e=>{
   const k=e.target.closest('[data-key]'),d=e.target.closest('[data-del]'),ed=e.target.closest('[data-edit]'),pl=e.target.closest('[data-plot]');
   if(pl)return mem({op:'plotDel',id:pl.dataset.plot});
+  const co=e.target.closest('[data-cost]');if(co)return confirmBox('Remove this?','It no longer counts in the story. The storyteller stops reading it from the next turn.','Remove',()=>mem({op:'costDel',i:+co.dataset.cost}));
   if(e.target.closest('#editHero'))return editHero();
   if(e.target.closest('#editStats')||e.target.closest('#modeChip'))return statsBox();
   if(e.target.id==='goalsOn')return mem({op:'goals',on:e.target.checked});
