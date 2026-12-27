@@ -2,6 +2,12 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v40
+- **Choose the stakes:** when you start a story, or any time in the character panel. **Fair** plays as before and is the default. **Gentle** means you can't die and setbacks are short. **Harsh** means a failure can leave an injury, a debt, a grudge or a loss.
+- **What still weighs on you:** Storyloom keeps the list of lasting costs, so they aren't forgotten and nothing heals without a reason. The character panel shows each one with what would end it. You can remove one there, or correct it with **That's not right**.
+- Fixed: the character panel described an old six-sided die that is no longer used.
+- Fixed: undoing the first turn you played after starting Storyloom left some of it behind, such as new people and changes to your character.
+
 ## v39
 - **People with goals of their own:** up to six characters you have met more than once each get something they want, a next step and something they refuse to do. Every few turns one of them takes that step, so the world moves without waiting for you. You see what they do, not why.
 - **See and change the goals** in Storyteller mode: they are in the Memory panel under **What people want**, and in each character's note. The same place has a switch to turn this off for a story. The goals are kept out of your Obsidian notes so they don't spoil anything.
