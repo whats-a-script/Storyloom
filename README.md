@@ -290,7 +290,7 @@ Press the speaker button at the top of a story, or open the menu and pick **Narr
 - **Read aloud:** reads each new passage out loud with a voice you pick, at the speed you pick. Play, Pause, Skip and Read again sit above the action box. It uses the voices built into your PC or phone, so it works offline. This setting is kept per device.
 - A world file can set its default voice with `narrator:` (world, fantasy, grim, cozy, humorous, noir, epic or horror) and `narration:` (second, third or first). Add `tense: past` for a story told in the past tense, so new turns match it.
 
-If you want nicer voices later, a local voice engine like Piper could be added. It isn't built in yet.
+- **Natural voice (optional):** in a story, press the speaker button, then **Get the natural voice** on the computer that runs Storyloom. The download is about 155 MB, goes in the `voice` folder beside `config.json`, and is checked before it's used. After that it works offline, and nothing you read leaves your computer. It uses about 700 MB of memory while it reads and closes itself after five quiet minutes. It speaks English only. It is [Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) (Apache 2.0), run with ONNX Runtime (MIT). Pronunciation comes from the `phonemizer` package, which contains eSpeak NG (GPL 3). None of these are part of Storyloom itself; they come from Hugging Face and npm when you ask for them.
 
 ## How memory works
 
