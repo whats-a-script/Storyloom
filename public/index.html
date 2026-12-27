@@ -183,6 +183,7 @@ body.livebg #feed .turn{background:color-mix(in srgb,var(--bg) 87%,transparent);
 .picwait{aspect-ratio:16/9;border-radius:16px;border:1.5px dashed var(--w);display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted)}
 .modechip{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:700;margin-bottom:6px}
 .pictools{display:flex;gap:16px;flex-wrap:wrap}.picdesc{margin:0;line-height:1.5}
+.talkl{display:grid;gap:10px;max-height:46vh;overflow-y:auto;align-content:start}.talkl .them{background:var(--panel2);border-radius:12px;padding:8px 12px;justify-self:start;max-width:90%}.talkl .you{justify-self:end;max-width:90%}.sugg .talkb{border-color:var(--w);font-weight:700}
 .chapd{margin-top:8px}.chapd summary{cursor:pointer;padding:4px 0}
 .fixl li{align-items:center;gap:10px}.fixl li>span:first-child{flex:1}.fixl .fixt{display:grid;gap:6px;justify-items:start}.fixl textarea{width:100%}
 .drawb{justify-self:start;border:0;background:none;color:var(--muted);font-weight:700;font-size:14px;min-height:32px;padding:4px 0}
@@ -737,7 +738,8 @@ $('#begin').onclick=async()=>{
 };
 
 /* ---------- play ---------- */
-function take(r){game=r.game;turns=r.turns;canUndo=r.canUndo;pics=r.pics||{};painting=r.painting||[];picError=r.picError||null;picCode=!!r.picCode;if(r.recovered)setTimeout(()=>errBox('Storyloom recovered this story: '+r.recovered+'.'),300)}
+let talk=null,here=[];
+function take(r){game=r.game;talk=r.talk||null;here=r.here||[];turns=r.turns;canUndo=r.canUndo;pics=r.pics||{};painting=r.painting||[];picError=r.picError||null;picCode=!!r.picCode;if(r.recovered)setTimeout(()=>errBox('Storyloom recovered this story: '+r.recovered+'.'),300)}
 // One turn is written at a time. Its own story just opens again; another story has to wait.
 function stillWriting(id){
   if(!busy)return false;
@@ -830,13 +832,13 @@ function renderFeed(){
   $('#newAdv')&&($('#newAdv').onclick=()=>{show('home');reload()});
   $('#luNew')&&($('#luNew').onclick=()=>{openMenu(true);$('#picApp').scrollIntoView({block:'center'})});
   $('#errEdit')&&($('#errEdit').onclick=()=>{const a=pendingAction||{};$('#act').value=a.action||'';$('#dir').value=a.direct||'';$('#dirKeep').checked=!!a.keep;setDir(!!a.direct);lastErr=null;errLong=false;renderFeed();$(a.direct?'#dir':'#act').focus()});
-  $('#errRetry')&&($('#errRetry').onclick=()=>{const a=pendingAction||{};lastErr=null;a.regen?regenTurn(a.body):runTurn(a.action,a.direct,a.keep)});
+  $('#errRetry')&&($('#errRetry').onclick=()=>{const a=pendingAction||{};lastErr=null;a.talk?talkBox(a.talk):a.regen?regenTurn(a.body):runTurn(a.action,a.direct,a.keep)});
   renderComposer();
   $('#pSub').textContent=[game.char.name,s.location,s.time,view?`turn ${view.n} of ${N}`:'turn '+s.turn].filter(Boolean).join(' · ');
 }
 function renderComposer(){
   const s=game.st,N=turns.at(-1)?.n??0,first=turns[0]?.n??0;
-  $('#sugg').innerHTML=(busy||s.ended?[]:s.sugg).map(x=>`<button type="button">${esc(x)}</button>`).join('');
+  $('#sugg').innerHTML=(busy||s.ended?[]:s.sugg).map(x=>`<button type="button">${esc(x)}</button>`).join('')+(busy||s.ended?[]:talk?[talk.name]:here).map(x=>`<button type="button" class="talkb" data-talk="${esc(x)}">${talk?'Go on talking with':'Talk to'} ${esc(x)}</button>`).join('');
   $('#send').hidden=busy;$('#cancelTurn').hidden=!busy;
   $('#send').disabled=busy||!!s.ended;$('#act').disabled=!!s.ended;$('#dir').disabled=!!s.ended;$('#dirTog').disabled=!!s.ended;$('#act').placeholder=s.ended?'The story has ended':$('#dirBox').hidden?'What do you do?':'What do you do? (optional)';
   updBar();
@@ -853,7 +855,7 @@ $('#hSkip').onclick=()=>{const first=turns[0]?.n??0,N=turns.at(-1)?.n??0;
   const go=()=>{const n=Math.round(+$('#skN').value);if(!Number.isFinite(n)||n<first||n>N){$('#skS').textContent=`Pick a number from ${first} to ${N}.`;return}closeModal();goTurn(n)};
   $('#skGo').onclick=go;$('#skN').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}})};
 $('#hBranch').onclick=()=>{const n=viewN;confirmBox(`Load a new game from turn ${n}?`,`This starts a second playthrough that continues from turn ${n}. The story you're in now stays exactly as it is, and you can go back to it from the home screen.`,'Load game',async()=>{try{const r=await api(`/api/games/${encodeURIComponent(game.id)}/branch`,{method:'POST',body:{n}});viewN=null;showAll=false;verView={};take(r);enterPlay()}catch(e){errBox(e.message)}})};
-$('#sugg').onclick=e=>{const b=e.target.closest('button');if(b&&!busy)sendTurn(b.textContent)};
+$('#sugg').onclick=e=>{const b=e.target.closest('button');if(b?.dataset.talk)return busy?null:talkBox(b.dataset.talk);if(b&&!busy)sendTurn(b.textContent)};
 $('#form').onsubmit=e=>{e.preventDefault();if(busy)return;const a=$('#act').value.trim();
   if(!a&&!$('#dir').value.trim()){$('#act').focus();return}
   $('#act').value='';fit();sendTurn(a)};
@@ -1005,6 +1007,20 @@ function editHero(){
   const c=game.char,h=game.st.hero||{},P=['','she/her','he/him','they/them'],own=c.pronouns&&!P.includes(c.pronouns),lines=h.lines||(c.desc.match(/[^.!?]+(?:[.!?]+["'\u201d\u2019)]*|$)/g)||[]).map(x=>x.trim()).filter(Boolean);
   modal(`<h2>Edit character</h2><p class="small muted" style="margin:0">Who your character is now. The storyteller reads this every turn and follows it over the world's own text. Lasting changes in the story are added here by themselves; correct anything it got wrong.</p><div><label for="hName">Name</label><input type="text" id="hName" maxlength="40" value="${esc(c.name)}"></div><div><label for="hPro">Pronouns</label><select id="hPro">${(own?[...P,c.pronouns]:P).map(p=>`<option value="${esc(p)}" ${p===(c.pronouns||'')?'selected':''}>${p?esc(p):'Not set'}</option>`).join('')}</select></div><div><label for="hLines">True about them now, one thing on each line</label><textarea id="hLines" rows="8" placeholder="For example: has a scar over the left eye">${esc(lines.join('\n'))}</textarea></div><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="hSave">Save</button></div>`);
   $('#hSave').onclick=async()=>{const n=$('#hName').value.trim();if(!n){$('#hName').focus();return}const pr=$('#hPro').value,ls=$('#hLines').value.split('\n').map(x=>x.trim()).filter(Boolean);closeModal();await mem({op:'hero',name:n,pronouns:pr,lines:ls})};
+}
+// A talk with one person: short lines, no dice. It becomes one turn when you leave.
+function talkBox(name){
+  let wait=null;const gid=game.id,url=`/api/games/${encodeURIComponent(gid)}/talk`;
+  modal(`<h2>Talk to ${esc(name)}</h2><p class="small muted" style="margin:0">Short answers, no dice. When you leave, the talk is saved as one turn.</p><div id="tkL" class="talkl" role="log" aria-label="The talk so far"></div><form id="tkF" class="entry"><textarea id="tkT" rows="1" maxlength="400" placeholder="What do you say?" aria-label="What you say to ${esc(name)}"></textarea><button class="send" id="tkS" aria-label="Say it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form><p class="small" id="tkE" role="alert" style="margin:0;color:var(--bad)"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="tkX">Close</button><button class="btn pri" id="tkD">Leave and save as a turn</button></div>`);
+  const line=x=>`<div class="${x.me?'you':'them'}">${x.me?'':`<b>${esc(name)}</b> `}${esc(x.text).replace(/\*([^*]+)\*/g,'<i>$1</i>')}</div>`;
+  const draw=()=>{const l=$('#tkL');l.innerHTML=(talk?.lines||[]).map(line).join('')+(wait?line({me:true,text:wait})+`<div class="them muted"><span class="spin"></span> ${esc(name)} is thinking…</div>`:'');l.scrollTop=l.scrollHeight;$('#tkS').disabled=!!wait;$('#tkD').disabled=!!wait||!talk;$('#tkX').textContent=talk?'Drop this talk':'Close'};
+  draw();$('#tkT').focus();
+  $('#tkT').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#tkF').requestSubmit()}};
+  $('#tkF').onsubmit=async e=>{e.preventDefault();const t=$('#tkT').value.trim();if(!t||wait)return;wait=t;$('#tkT').value='';$('#tkE').textContent='';draw();const box=$('#tkL');
+    try{const r=await api(url,{method:'POST',body:{name,say:t}});if(game?.id===gid)talk=r.talk;wait=null}catch(err){wait=null;if($('#tkL')===box){$('#tkE').textContent=err.message;$('#tkT').value=t}}
+    if($('#tkL')===box){draw();$('#tkT').focus()}renderComposer()};
+  $('#tkX').onclick=async()=>{if(wait)return;closeModal();if(talk){try{take(await api(url,{method:'POST',body:{drop:true}}))}catch(err){errBox(err.message)}}renderComposer()};
+  $('#tkD').onclick=()=>{if(wait||!talk)return;closeModal();pendingAction={talk:name};streamTurn('/talk',{end:true},{action:`I talk with ${name}.`,status:'Updating memory…'})};
 }
 // "That's not right": everything a turn put in the records, to take back or reword.
 async function fixBox(n){

@@ -2,6 +2,9 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v41
+- **Talk to someone:** when a person is in the scene, a **Talk to** button beside the suggestions opens a talk with short answers and no dice. They answer from what they know, what they want and what is between you. When you leave, the whole talk is saved as one turn, so undo, the records and the memory treat it like any other. Closing the window doesn't lose a talk you haven't finished.
+
 ## v40
 - **Choose the stakes:** when you start a story, or any time in the character panel. **Fair** plays as before and is the default. **Gentle** means you can't die and setbacks are short. **Harsh** means a failure can leave an injury, a debt, a grudge or a loss.
 - **What still weighs on you:** Storyloom keeps the list of lasting costs, so they aren't forgotten and nothing heals without a reason. The character panel shows each one with what would end it. You can remove one there, or correct it with **That's not right**.
