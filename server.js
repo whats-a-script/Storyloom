@@ -11,11 +11,13 @@ import { TEMPLATE } from './lib/worldfiles.js';
 import { scanStory } from './lib/scan.js';
 import { ScanJobs } from './lib/scanjob.js';
 import { createImages, picFile, picRe, MODES, LOOKS } from './lib/images.js';
-import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, factCount, storyTokens, storyRoom, cutsPlot, repeatRules, rollsOn, steerOf } from './lib/engine.js';
+import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, wholePrompt, worldPrompt, applyState, nextGoalPrompt, factCount, storyTokens, storyRoom, cutsPlot, repeatRules, rollsOn, steerOf } from './lib/engine.js';
 import { repeatFilter, writeFresh, storyOnly } from './lib/repeat.js';
 import { skillsOf, findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
 import { cleanFacts, newName, heroNow, withHero, MAX_FACTS, MAX_HERO } from './lib/facts.js';
+import { chaptersOf, foldChapter, closeChapter } from './lib/chapters.js';
+import { closest, MEANING_MODEL } from './lib/meaning.js';
 import { BACKDROPS, MOODS, stateForm, judgeForm, mergeNotes, turnRecords, correctTurn } from './lib/records.js';
 import { fit, sendFitted, tokensIn } from './lib/fit.js';
 import { Store, unTurn } from './lib/store.js';
@@ -126,6 +128,24 @@ function tooLong(over, direct) {
     ? `Your direction is too long for the storyteller to read in one turn. About ${fits} words fit, and yours has ${words}. Split it over a few turns, or raise numCtx in config.json if your computer has the memory for it. Nothing was lost.`
     : 'This story has too much for the storyteller to read at once, even with most of its memory left out. Shorten the storyteller notes or remove a standing direction, or raise numCtx in config.json.'), { long: true });
 }
+// Finding memories by meaning: off unless it's turned on in Settings, which also downloads the small model for it.
+let meaning = { on: cfg.memory.meaning === true, busy: false, done: 0, error: '' };
+async function setMeaning(on) {
+  meaning = { on: false, busy: false, done: 0, error: '' };
+  if (on && !ai.meaning) throw new Error('This needs Ollama.');
+  const has = on && (await ai.models()).some(m => m.replace(/:latest$/, '') === MEANING_MODEL);
+  const save = v => { meaning = { on: v, busy: false, done: 0, error: '' }; saveMine(p => { p.memory = { ...(p.memory || {}), meaning: v }; }); };
+  if (!on || has) return save(!!on);
+  const mine = meaning = { on: false, busy: true, done: 0, error: '' };
+  ai.pull(MEANING_MODEL, x => { mine.done = x; }).then(() => { if (meaning === mine) save(true); }, err => { if (meaning === mine) meaning = { on: false, busy: false, done: 0, error: err.message }; say('Could not download the memory search model:', err.message); });
+}
+// What the player's words come close to in meaning. A turn never waits long for it, and never fails because of it.
+async function nearIn(e, text, signal) {
+  if (!meaning.on || !ai.meaning || !text) return undefined;
+  const st = e.meta.st, limit = AbortSignal.any([signal, AbortSignal.timeout(20000)]);
+  try { return await closest(t => ai.meaning(MEANING_MODEL, t, limit), store.sl(e.dir, 'meaning.json'), [...chaptersOf(st).filter(c => c.closed).map(c => c.text), ...st.mem.events.map(x => x.text)], text); }
+  catch (err) { if (!signal.aborted) say('Memory search by meaning was skipped this turn:', err.message); return undefined; }
+}
 async function runTurn(e, action, res, direct = null, keep = false, regen = false) {
   res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive' });
   const out = o => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(o)}\n\n`); };
@@ -150,8 +170,9 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     if (direct && keep) addPlot(g.st, direct, e.turns.length ? e.turns.at(-1).n + 1 : 0);
     const n = e.turns.length ? e.turns.at(-1).n + 1 : 0;
     let ev = null;
+    const near = await nearIn(e, [action, direct].filter(Boolean).join(' '), ac.signal); if (ac.signal.aborted) throw stopped();
     // Check that the turn fits before anything is asked of the AI, so a direction that's too long is caught at once.
-    const passage = cut => narratePrompt(g, e.turns, action, ev || { verdict: 'trivial', outcome: 'trivial' }, { ...cfg.memory, cut }, direct), full = ai.room?.(storyRoom(g, cfg.ai)); let room = full;
+    const passage = cut => narratePrompt(g, e.turns, action, ev || { verdict: 'trivial', outcome: 'trivial' }, { ...cfg.memory, near, cut }, direct), full = ai.room?.(storyRoom(g, cfg.ai)); let room = full;
     if (room && !(g.world.resumeText && !action && !direct && !e.turns.length)) {
       // With no room for a passage of the length asked for, a shorter one is better than none.
       if (fit(passage, room).over > 0) room = Math.max(room, ai.room(400));
@@ -161,7 +182,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     if (action && !rollsOn(g)) { ev = { verdict: 'free', outcome: 'free', reason: '' }; out({ type: 'judge', ev }); }
     else if (action) {
       out({ type: 'status', text: 'Judging your action…' });
-      const { got } = await sendFitted(cut => judgePrompt(g, e.turns, action, { ...cfg.memory, cut }, direct), ai.room?.(300), p => ai.json(p, ac.signal, { model: cfg.ai.helperModel || undefined, whole: true, form: judgeForm(Object.keys(skillsOf(g))) }));
+      const { got } = await sendFitted(cut => judgePrompt(g, e.turns, action, { ...cfg.memory, near, cut }, direct), ai.room?.(300), p => ai.json(p, ac.signal, { model: cfg.ai.helperModel || undefined, whole: true, form: judgeForm(Object.keys(skillsOf(g))) }));
       ev = resolve(g, got);
       out({ type: 'judge', ev });
     }
@@ -295,7 +316,14 @@ async function summarize(e) {
   try {
     let raw; for (;;) { try { raw = await ai.text(summaryPrompt(e.meta, fold)); break; } catch (err) { if (!err.tooLong || fold.length < 2) throw err; fold = fold.slice(0, -1); } }
     const txt = repeatFilter()(raw).text, upto = fold.at(-1).n;
-    if (txt && !e.busy) { e.meta.st.summary = txt.slice(0, 3000); e.meta.st.sumThrough = upto; store.commitMem(e); push({ type: 'memory', gameId: e.id }); }
+    if (txt && !e.busy) {
+      const st = e.meta.st, done = foldChapter(st, txt.slice(0, 2500), upto); store.commitMem(e); push({ type: 'memory', gameId: e.id });
+      // The chapter is long enough: close it, and fold it into the summary of the whole story. If that fails, the next fold tries again.
+      if (done) {
+        const whole = st.summary ? repeatFilter()(await ai.text(wholePrompt(e.meta, done))).text.slice(0, 3000) : done.text;
+        if (whole && !e.busy && e.meta.st === st) { closeChapter(st, whole); store.commitMem(e); push({ type: 'memory', gameId: e.id }); }
+      }
+    }
   } catch (err) { say('Summary skipped:', err.message); }
   e.summing = false;
 }
@@ -343,7 +371,8 @@ function addPlot(s, text, n) {
 function memoryOp(e, b) {
   const s = e.meta.st, m = s.mem;
   if (b.op === 'summary') s.summary = String(b.text || '').slice(0, 3000);
-  else if (b.op === 'key') { const ev = m.events.find(x => x.n === +b.n); if (ev) ev.key = !!b.on; }
+  else if (b.op === 'chapter') { s.chapters = chaptersOf(s).map(c => ({ ...c })); const c = s.chapters[+b.i]; if (!c) throw new Error('That chapter was not found.'); c.text = String(b.text || '').slice(0, 2500); }
+  else if (b.op === 'key') { const ev = m.events.find(x => x.n === +b.n); if (ev) { ev.key = !!b.on; if (b.on) ev.star = true; else { delete ev.star; if (ev.weight > 3) ev.weight = 3; } } }
   else if (b.op === 'delEnt') { const k = m.ents.findIndex(x => x.name === b.name); if (k >= 0) m.ents.splice(k, 1); }
   else if (b.op === 'mergeEnt') mergeNotes(s, String(b.name), String(b.into));
   else if (b.op === 'putEnt') {
@@ -358,7 +387,7 @@ function memoryOp(e, b) {
     const name = cleanName(b.name).slice(0, 40); if (!name) throw new Error('Your character needs a name.');
     const was = heroNow(e.meta).name, summary = s.summary;
     s.hero = { name, pronouns: String(b.pronouns || '').replace(/[^\p{L}\/ ]/gu, '').trim().slice(0, 24), lines: cleanFacts(b.lines).slice(0, MAX_HERO), set: true };
-    if (was !== name && was !== e.meta.char.name) s.summary = newName({ char: { name: was }, st: s }, summary);
+    if (was !== name && was !== e.meta.char.name) { const now = t => newName({ char: { name: was }, st: s }, t); s.summary = now(summary); if (s.chapters) s.chapters = s.chapters.map(c => ({ ...c, text: now(c.text) })); }
   } else if (b.op === 'keepPlaying') { s.ended = null; s.endedKept = true; }
   else if (b.op === 'narrator') s.narrator = normNarrator(b, e.meta.world);
   else if (b.op === 'notes') { s.notes = { mine: String(b.mine ?? s.notes?.mine ?? '').slice(0, 8000), ai: String(b.ai ?? s.notes?.ai ?? '').slice(0, 8000) }; }
@@ -406,7 +435,7 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => { clearInterval(ping); clients.delete(res); }); return;
     }
     if (p[0] === 'state' && M === 'GET') {
-      return send(res, 200, { info: { agreed: mayPlay(), backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: await imagesInfo(), version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
+      return send(res, 200, { info: { agreed: mayPlay(), meaning: ai.meaning ? meaning : null, backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: await imagesInfo(), version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
     }
     if (p[0] === 'update') {
       if (!isLocal(req)) return fail(res, 403, 'Updates can only be started on the PC that runs Storyloom.');
@@ -422,8 +451,10 @@ const server = http.createServer(async (req, res) => {
         return;
       }
     }
+    if (p[0] === 'meaning' && M === 'GET') return send(res, 200, { meaning: ai.meaning ? meaning : null });
     if (p[0] === 'settings' && M === 'POST') {
       const b = await body(req);
+      if (typeof b.meaning === 'boolean') { await setMeaning(b.meaning); return send(res, 200, { meaning }); }
       if (b.imageMode !== undefined) {
         if (!MODES.includes(b.imageMode)) return fail(res, 400, 'Unknown picture setting.');
         if (!images.enabled && b.imageMode !== 'off') return fail(res, 400, 'Pictures need Locally Uncensored. Pair it first, in the menu under Scene pictures.');

@@ -296,7 +296,9 @@ If you want nicer voices later, a local voice engine like Piper could be added. 
 
 - **Everything lives in your vault.** Each story folder has `Home`, `Summary` (older turns, folded down), `Memory` (every key event with its turn and in-game time), `Notes`, a `Turns` folder with one note per turn (`Turn 007` and so on), folders for `Characters`, `Places`, `Items` and `Factions`, and a `Log` note for each day you play. Notes link to each other with `[[links]]`.
 - **The game keeps it all in RAM while it runs** and only sends the AI what matters each turn: the story so far, the key events, and the notes in focus (the ones named in your action or the last few turns, plus what they link to). Other notes are listed by name only. This "paging" keeps turns fast even when the world gets big.
-- **Older turns get summarized** into `Summary`; the last few turns are sent word for word, and the key events in `Memory` are always sent.
+- **Older turns get summarized** by chapter, about 25 turns each. A finished chapter is folded into one summary of the whole story. Both are in `Summary`, and you can edit them there or in the Memory panel. The last few turns are sent word for word.
+- **Events are weighed from 1 to 5.** Each turn the storyteller gets up to 20: the ones that weigh most, are recent, or are about the people and things in the scene. Events you star come first. Finished chapters that speak of the scene are sent too.
+- **Find memories by meaning** (Settings, under **Memory**, off by default) also finds events that share no words with what you type. It downloads the small model `nomic-embed-text`, about 0.3 GB, and runs it on your processor so the storyteller keeps the graphics card.
 - **Your edits count.** Change a note's text, add your own sections (like `## Appearance`), create a new note in `Places`, or delete a note to make the game forget it. Storyloom picks up the change within a second of you saving. Edits made while Storyloom is closed are picked up the next time it opens.
 - `Home`, `Memory`, the `Turns` notes and the `Log` notes are rebuilt each turn (edit a turn's text in Storyloom with Storyteller mode). Edit the objective in Home's properties, and change an event's line in a Log note or add `· key event` to its heading to keep it for good.
 
@@ -342,6 +344,7 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 - `lib/engine.js`: rules, prompts, dice and memory paging
 - `TERMS.md`, `lib/terms.js`: the disclaimer and waiver, and the check that it was agreed to
 - `lib/records.js`: the form the record keeper fills in, the checks before saving, and correcting a turn
+- `lib/chapters.js`, `lib/meaning.js`: the longer memory: chapters, choosing events, and the optional search by meaning
 - `lib/facts.js`: what is true about the hero and everything in the story
 - `lib/fit.js`: keeps each turn within what the model can read at once
 - `lib/notes.js`: writes the Obsidian notes and reads your edits
