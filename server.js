@@ -574,6 +574,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (p[1] === 'import' && M === 'POST') { const b = await body(req); return send(res, 200, store.importWorld(b.text)); }
       if (!p[1] && M === 'POST') { const b = await body(req); const idea = String(b.idea || '').trim().slice(0, 400); if (!idea) return fail(res, 400, 'Describe the world first.'); return send(res, 200, store.saveWorld(normWorld(await ai.json(worldPrompt(idea))))); }
+      if (p[2] === 'share' && M === 'POST') { const b = await body(req); return send(res, 200, store.shareWorld(p[1], b.passage === true)); }
       if (M === 'DELETE' && p[1]) { store.deleteWorld(p[1]); return send(res, 200, { ok: true }); }
     }
     if (p[0] === 'games') {
