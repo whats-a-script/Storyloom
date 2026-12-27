@@ -2,6 +2,26 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v37
+- **That's not right:** a new button under each turn shows everything that turn put in the records: things gained and lost, health, facts about you and others, new notes, the objective and the event log. Take back what is wrong or change the words, and add something you have that was missed. Undo and starting from an earlier turn keep your correction.
+- **Merge two notes about the same person:** open a note in the Memory panel and choose **Merge with another note**. Their facts are joined, and the storyteller knows both names from then on.
+- **Stricter records:** the record keeper now has to fill in an exact form instead of answering in its own shape, so fewer turns go unrecorded. Models that can't do that work as before.
+- **Checks before anything is saved:** you can't gain a thing the passage never mentions, or the same thing twice, and "the brass key" now counts as your Brass key when you lose it. "The Salt House" and "Salt House" are one place, and a person nobody mentioned doesn't get a note.
+- **Cleaner passages:** when the storyteller copies a line of its own instructions into the story, or steps out of it with "Remember, ..." or "The choice is yours", that part is taken out.
+- **Slow computers get their time:** a turn could stop with "Can't reach Ollama" when the model needed more than five minutes to read the story so far, which happens without a graphics card. Storyloom now waits for it.
+- **A failed roll stays a failure:** the storyteller is told once more, right before it writes, that the attempt doesn't work.
+- **Passages keep to the length you chose:** some models, Hermes 3 among them, wrote two to four times more than "Short" asks for. Storyloom now stops them at the end of a paragraph, which also makes turns quicker. A turn you direct yourself is never stopped early.
+- **Who your character is stays put:** some models crossed out the wrong line, so a hero who cut her braid was no longer thirty-four and left-handed. A fact now only makes way for a new one about the same thing, and of a line with several facts only that part goes.
+- **What you do to yourself for good** ("I cut off my braid", "I swear to come back", "I forget my mother's face") is always written down.
+- **What you only use stays:** a key that opened a lock is no longer reported as lost.
+- **What you give away is gone:** "I give my brass key to Bram" takes the key out of your things and into the note about Bram, also when the record keeper forgets it.
+- **What you tell people about yourself** ("my middle name is Wren") is kept with the facts about your character, and with the person you told.
+- Moods, plans and things of the moment are no longer saved as lasting facts about your character.
+- New facts about other people and places are listed under the turn, as facts about you already were.
+- Fixed: what you changed between two turns, such as your character's name with **Edit character**, was lost when you undid or regenerated the next turn.
+- Fixed: the story showed through the bar with the title when you scrolled.
+- Models that think before they answer are now told to answer straight away.
+
 ## v36.1
 - The disclaimer and waiver now also says that by playing this game, you waive any and all legal rights and claims. It no longer has blanks for a name and a place. Because its words changed, Storyloom asks you to agree once more.
 
