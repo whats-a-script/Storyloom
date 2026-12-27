@@ -352,7 +352,7 @@ Every push that changes `installer/` builds and tests both installers on GitHub,
 
 ## Legal disclaimer
 
-Storyloom is a free AI story game for adults 18 and over. All people and characters in its stories are fictional, and any resemblance to real people is coincidental. An AI writes the stories and draws the pictures as you play, so they may be inaccurate, offensive or upsetting, and nobody reviews them first. Storyloom comes as is, with no warranty, and you use it at your own risk. By selecting I agree, you confirm you are 18 or older and accept the full Disclaimer and Liability Waiver, including its release of claims.
+Storyloom is a free AI story game for adults 18 and over. All people and characters in its stories are fictional, and any resemblance to real people is coincidental. An AI writes the stories and draws the pictures as you play, so they may be inaccurate, offensive or upsetting, and nobody reviews them first. Storyloom comes as is, with no warranty, and you use it at your own risk. By selecting I agree, you confirm you are 18 or older and accept the full Disclaimer and Liability Waiver, including its release of claims. By playing this game, you waive any and all legal rights and claims.
 
 The full disclaimer and liability waiver is in [TERMS.md](TERMS.md). Storyloom shows it the first time it opens, and again if it changes.
 
