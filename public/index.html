@@ -111,7 +111,7 @@ footer{padding:30px 16px calc(30px + var(--safe-b));text-align:center}
 .bar .in{max-width:860px;margin:0 auto;display:flex;gap:10px;align-items:center}
 .bar .btn.pri{flex:1}
 /* play */
-.phead{position:sticky;top:0;z-index:6;color:#fff;overflow:hidden}
+.phead{position:sticky;top:0;z-index:6;color:#fff;background:#1c1428;overflow:hidden}
 .phead .in{position:relative;z-index:1;display:flex;align-items:center;gap:4px;padding:calc(6px + var(--safe-t)) 6px 6px;max-width:1240px;margin:0 auto}
 .phead::after{content:"";position:absolute;inset:0;background:rgba(12,8,20,.5)}
 .phead .ttl{flex:1;padding:0 4px}
@@ -183,6 +183,7 @@ body.livebg #feed .turn{background:color-mix(in srgb,var(--bg) 87%,transparent);
 .picwait{aspect-ratio:16/9;border-radius:16px;border:1.5px dashed var(--w);display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted)}
 .modechip{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:700;margin-bottom:6px}
 .pictools{display:flex;gap:16px;flex-wrap:wrap}.picdesc{margin:0;line-height:1.5}
+.fixl li{align-items:center;gap:10px}.fixl li>span:first-child{flex:1}.fixl .fixt{display:grid;gap:6px;justify-items:start}.fixl textarea{width:100%}
 .drawb{justify-self:start;border:0;background:none;color:var(--muted);font-weight:700;font-size:14px;min-height:32px;padding:4px 0}
 .entry textarea{min-height:48px;max-height:140px;resize:none;border-radius:14px}
 .send{width:48px;height:48px;flex:none;border-radius:14px;border:0;background:var(--w);color:#fff;display:grid;place-items:center}
@@ -768,6 +769,7 @@ function changesHTML(ch){
   ch.add?.forEach(x=>b.push(`<span class="gain">+ ${esc(x)}</span>`));ch.rem?.forEach(x=>b.push(`<span class="loss">− ${esc(x)}</span>`));
   if(ch.hp)b.push(`<span class="${ch.hp>0?'gain':'loss'}">Health ${ch.hp>0?'+':''}${ch.hp}</span>`);
   if(ch.heroName)b.push(`<span>Now called ${esc(ch.heroName)}</span>`);ch.hero?.forEach(x=>b.push(`<span>Now true of you: ${esc(x)}</span>`));ch.gone?.forEach(x=>b.push(`<span>No longer true: ${esc(x)}</span>`));if(ch.key)b.push(`<span>Key event logged</span>`);ch.ents?.forEach(x=>b.push(`<span>New note: ${esc(x)}</span>`));
+  ch.facts?.filter(x=>!ch.ents?.includes(x.name)).forEach(x=>b.push(`<span>${esc(x.name)}: ${esc(x.text)}</span>`));
   ch.tracked?.forEach(x=>b.push(`<span>${esc(x.name)}: ${esc(String(x.from))} → ${esc(String(x.to))}</span>`));
   ch.skills?.forEach(x=>b.push(`<span class="${x.delta>0?'gain':'loss'}">${esc(x.skill)} ${x.delta>0?'+':''}${x.delta}</span>`));
   if(ch.goal)b.push(`<span><b>Goal ${ch.goal.count} reached:</b> ${esc(ch.goal.done)}</span>`,`<span>${game?.st.hideObj?'A new secret goal begins.':'Next goal: '+esc(ch.goal.next||game?.st.objective||'')}</span>`);
@@ -796,7 +798,7 @@ function turnHTML(t){
   return `<div class="thead"><b>Turn ${t.n}</b>${t.edits?.length?'<span class="small muted">edited</span>':''}<span class="ttools">${tools.join('')}</span></div>
   ${v?`<div class="small muted">An earlier version of this turn. <button class="btn sm" data-use="${k}">Use this version</button></div>`:''}
   ${t.resumed&&!v?'<div class="small muted" style="margin-bottom:6px">Where your story stopped, word for word. Play goes on from here.</div>':''}${dirHTML(src.direct,src.keep)}${src.action?`<div class="you">${esc(src.action)}</div>`:''}${checkHTML(src.ev)}${sceneHTML(v?'':picHTML(t),paras(src.text))}${changesHTML(src.ch)}
-  ${prefs.storyteller&&secretOpen[t.n]&&!v?`<div class="secret">${esc(t.secret||'No secret info was kept for this turn.')}</div>`:''}${v?'':steerHTML(t)+drawHTML(t)}`;
+  ${prefs.storyteller&&secretOpen[t.n]&&!v?`<div class="secret">${esc(t.secret||'No secret info was kept for this turn.')}</div>`:''}${v||!t.ch?'':`<div class="pictools"><button class="drawb" data-fix="${t.n}" aria-label="That's not right: correct what turn ${t.n} put in the records">That's not right</button></div>`}${v?'':steerHTML(t)+drawHTML(t)}`;
 }
 function renderFeed(){
   queueMicrotask(updateBg);
@@ -919,6 +921,7 @@ $('#feed').addEventListener('click',async e=>{
   if(pe)return picBox(+pe.dataset.picedit);
   const pb=e.target.closest('[data-picbig]');if(pb)return bigPic(pb.querySelector('img'));
   if(busy)return;
+  const fx=e.target.closest('[data-fix]');if(fx)return fixBox(+fx.dataset.fix);
   if(pd){if(describing!=null)return;const n=+pd.dataset.picdesc;describing=n;renderFeed();try{take(await api(`/api/games/${encodeURIComponent(game.id)}/describe`,{method:'POST',body:{n}}))}catch(err){errBox(err.message)}describing=null;renderFeed();return}
   if(dr){dr.disabled=true;try{take(await api(`/api/games/${encodeURIComponent(game.id)}/picture`,{method:'POST',body:{n:+dr.dataset.draw}}));renderFeed()}catch(err){errBox(err.message)}return}
   if(vb){const t=turns.at(-1),vs=t.versions||[],cur=verView[t.n]??vs.length,nx=cur+(+vb.dataset.ver);if(nx<0||nx>vs.length)return;verView[t.n]=nx===vs.length?null:nx;if(verView[t.n]==null)delete verView[t.n];renderFeed();return}
@@ -992,9 +995,28 @@ function editHero(){
   modal(`<h2>Edit character</h2><p class="small muted" style="margin:0">Who your character is now. The storyteller reads this every turn and follows it over the world's own text. Lasting changes in the story are added here by themselves; correct anything it got wrong.</p><div><label for="hName">Name</label><input type="text" id="hName" maxlength="40" value="${esc(c.name)}"></div><div><label for="hPro">Pronouns</label><select id="hPro">${(own?[...P,c.pronouns]:P).map(p=>`<option value="${esc(p)}" ${p===(c.pronouns||'')?'selected':''}>${p?esc(p):'Not set'}</option>`).join('')}</select></div><div><label for="hLines">True about them now, one thing on each line</label><textarea id="hLines" rows="8" placeholder="For example: has a scar over the left eye">${esc(lines.join('\n'))}</textarea></div><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="hSave">Save</button></div>`);
   $('#hSave').onclick=async()=>{const n=$('#hName').value.trim();if(!n){$('#hName').focus();return}const pr=$('#hPro').value,ls=$('#hLines').value.split('\n').map(x=>x.trim()).filter(Boolean);closeModal();await mem({op:'hero',name:n,pronouns:pr,lines:ls})};
 }
+// "That's not right": everything a turn put in the records, to take back or reword.
+async function fixBox(n){
+  let r;try{r=await api(`/api/games/${encodeURIComponent(game.id)}/records/${n}`)}catch(err){return errBox(err.message)}
+  const row=(x,i)=>x.kind==='undo'?`<li><span>${esc(x.label)}</span><label class="switch small"><input type="checkbox" data-off="${esc(x.id)}"> Not right</label></li>`
+    :`<li class="fixt"><label for="fx${i}">${esc(x.label)}</label><textarea id="fx${i}" data-word="${esc(x.id)}" rows="2" maxlength="${x.kind==='line'?300:160}">${esc(x.value)}</textarea>${x.kind==='text'?`<label class="switch small"><input type="checkbox" data-off="${esc(x.id)}"> Not right</label>`:''}</li>`;
+  modal(`<h2>What turn ${n} changed</h2><p class="small muted" style="margin:0">Tick what isn't right to take it back, or change the words. The storyteller follows the corrected records from the next turn.</p>${r.list.length?`<ul class="list fixl">${r.list.map(row).join('')}</ul>`:'<p class="muted" style="margin:0">This turn changed nothing in the records.</p>'}<div><label for="fxItem">Something you have that was missed</label><input type="text" id="fxItem" maxlength="90" placeholder="For example: silver whistle"></div><p class="small muted" style="margin:0">Other facts can be added with <b>Edit character</b> and in the Memory panel. The passage itself stays as it is.${r.summed?' This turn is also part of <b>Story so far</b> in the Memory panel, so check that text too.':''}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="fxS">Save</button></div>`);
+  $('#fxS').onclick=async()=>{
+    const off=new Set([...$('#mBox').querySelectorAll('[data-off]:checked')].map(x=>x.dataset.off)),was=new Map(r.list.map(x=>[x.id,x.value]));
+    const fixes=[...[...off].map(id=>({id,off:true})),...[...$('#mBox').querySelectorAll('[data-word]')].filter(x=>!off.has(x.dataset.word)&&x.value.trim()&&x.value.trim()!==was.get(x.dataset.word)).map(x=>({id:x.dataset.word,text:x.value.trim()}))],item=$('#fxItem').value.trim();
+    closeModal();if(!fixes.length&&!item)return;
+    try{take(await api(`/api/games/${encodeURIComponent(game.id)}/records/${n}`,{method:'POST',body:{fixes,item}}));renderFeed();renderPanel()}catch(err){errBox(err.message)}
+  };
+}
+function mergeBox(name){
+  const all=game.st.mem.ents,e=all.find(x=>x.name===name);if(!e)return;const others=[...all.filter(x=>x!==e&&x.type===e.type),...all.filter(x=>x.type!==e.type)];
+  modal(`<h2>Merge ${esc(name)}</h2><p class="small muted" style="margin:0">For when two notes are about the same person or thing. Their facts are joined under the name you pick, and the storyteller knows that ${esc(name)} is another name for it.</p><div><label for="mgTo">Merge into</label><select id="mgTo">${others.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('')}</select></div><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="mgS">Merge</button></div>`);
+  $('#mgS').onclick=async()=>{const into=$('#mgTo').value;closeModal();await mem({op:'mergeEnt',name,into})};
+}
 function editNote(name){
   const e=name?game.st.mem.ents.find(x=>x.name===name):{name:'',type:'character',note:''};if(!e)return;
-  modal(`<h2>${name?'Edit note':'Add a note'}</h2><div><label for="nName">Name</label><input type="text" id="nName" maxlength="60" value="${esc(e.name)}"></div><div><label for="nType">Type</label><select id="nType">${TYPES.map(t=>`<option value="${t}" ${t===e.type?'selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></div><div><label for="nNote">Where things stand now</label><textarea id="nNote" rows="4" maxlength="300">${esc(e.note)}</textarea></div><div><label for="nFacts">Always true, one fact on each line</label><textarea id="nFacts" rows="5" placeholder="For example: has only one eye, the left">${esc((e.facts||[]).join('\n'))}</textarea><p class="small muted" style="margin:4px 0 0">The storyteller never changes these. If it got one wrong, or the story changed it, correct it here.</p></div><p class="small muted" style="margin:0">For longer notes, open this one in Obsidian. Anything you add under your own headings there is kept and read by the storyteller.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="nSave">Save</button></div>`);
+  modal(`<h2>${name?'Edit note':'Add a note'}</h2><div><label for="nName">Name</label><input type="text" id="nName" maxlength="60" value="${esc(e.name)}"></div><div><label for="nType">Type</label><select id="nType">${TYPES.map(t=>`<option value="${t}" ${t===e.type?'selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></div><div><label for="nNote">Where things stand now</label><textarea id="nNote" rows="4" maxlength="300">${esc(e.note)}</textarea></div><div><label for="nFacts">Always true, one fact on each line</label><textarea id="nFacts" rows="5" placeholder="For example: has only one eye, the left">${esc((e.facts||[]).join('\n'))}</textarea><p class="small muted" style="margin:4px 0 0">The storyteller never changes these. If it got one wrong, or the story changed it, correct it here.</p></div><p class="small muted" style="margin:0">For longer notes, open this one in Obsidian. Anything you add under your own headings there is kept and read by the storyteller.</p><div class="row" style="justify-content:flex-end">${name&&game.st.mem.ents.length>1?'<button class="btn" id="nMerge" style="margin-right:auto">Merge with another note</button>':''}<button class="btn" data-close>Cancel</button><button class="btn pri" id="nSave">Save</button></div>`);
+  $('#nMerge')&&($('#nMerge').onclick=()=>mergeBox(name));
   $('#nSave').onclick=async()=>{const n=$('#nName').value.trim();if(!n){$('#nName').focus();return}const nt=$('#nNote').value,fc=$('#nFacts').value.split('\n').map(x=>x.trim()).filter(Boolean);closeModal();await mem({op:'putEnt',old:name,name:n,type:$('#nType').value,note:nt,...(fc.length||e.facts?{facts:fc}:{})})};
 }
 
