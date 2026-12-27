@@ -2,6 +2,9 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v42
+- **Share a world:** a **Share** button on each world saves it as one file. Another player adds it with **Add story**, **Load a file**. The file holds only the world, never your playthroughs, notes or settings. For a world made from a story you loaded, the word-for-word passage is left out unless you ask for it.
+
 ## v41
 - **Talk to someone:** when a person is in the scene, a **Talk to** button beside the suggestions opens a talk with short answers and no dice. They answer from what they know, what they want and what is between you. When you leave, the whole talk is saved as one turn, so undo, the records and the memory treat it like any other. Closing the window doesn't lose a talk you haven't finished.
 
