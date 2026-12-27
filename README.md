@@ -302,6 +302,12 @@ If you want nicer voices later, a local voice engine like Piper could be added. 
 - **Your edits count.** Change a note's text, add your own sections (like `## Appearance`), create a new note in `Places`, or delete a note to make the game forget it. Storyloom picks up the change within a second of you saving. Edits made while Storyloom is closed are picked up the next time it opens.
 - `Home`, `Memory`, the `Turns` notes and the `Log` notes are rebuilt each turn (edit a turn's text in Storyloom with Storyteller mode). Edit the objective in Home's properties, and change an event's line in a Log note or add `· key event` to its heading to keep it for good.
 
+### Characters with goals
+
+Up to six characters you have met more than once get a goal, a next step and something they refuse to do. Every three turns or so Storyloom picks the one who has waited longest, and the storyteller has them take that step. If they aren't in the scene, you notice a sign of it. When you direct the story yourself, nobody acts that turn.
+
+Goals are secret. Turn on Storyteller mode to see and edit them in the Memory panel, or to switch them off for a story. New goals are thought up after a turn, while you read.
+
 ### Changes that stick
 
 - **Your character:** the character panel shows who your character is now. When something about them changes for good, such as a new body, a pregnancy, a scar or a job, Storyloom adds it by itself, crosses out what it replaced and lists both under the turn. A new name counts when you type it yourself.
@@ -344,6 +350,7 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 - `lib/engine.js`: rules, prompts, dice and memory paging
 - `TERMS.md`, `lib/terms.js`: the disclaimer and waiver, and the check that it was agreed to
 - `lib/records.js`: the form the record keeper fills in, the checks before saving, and correcting a turn
+- `lib/goals.js`: what the story's characters want, and who acts next
 - `lib/chapters.js`, `lib/meaning.js`: the longer memory: chapters, choosing events, and the optional search by meaning
 - `lib/facts.js`: what is true about the hero and everything in the story
 - `lib/fit.js`: keeps each turn within what the model can read at once
