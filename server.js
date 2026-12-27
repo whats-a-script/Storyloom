@@ -17,6 +17,7 @@ import { skillsOf, findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
 import { cleanFacts, newName, heroNow, withHero, MAX_FACTS, MAX_HERO } from './lib/facts.js';
 import { chaptersOf, foldChapter, closeChapter } from './lib/chapters.js';
+import { nextToPlan, whoActs, goalPrompt, goalForm, saveGoal, spend, moveGoal } from './lib/goals.js';
 import { closest, MEANING_MODEL } from './lib/meaning.js';
 import { BACKDROPS, MOODS, stateForm, judgeForm, mergeNotes, turnRecords, correctTurn } from './lib/records.js';
 import { fit, sendFitted, tokensIn } from './lib/fit.js';
@@ -151,6 +152,7 @@ async function nearIn(e, text, signal) {
 async function runTurn(e, action, res, direct = null, keep = false, regen = false) {
   res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive' });
   const out = o => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(o)}\n\n`); };
+  e.planning?.abort();   // a goal being thought up in the background waits, so the turn isn't held up
   const g = e.meta; e.busy = true; let committed = false, finished = false; const before = clone(g.st);
   // Cancel: closing the request (the Cancel button) stops the AI and saves nothing.
   const ac = new AbortController(); res.on('close', () => { if (!finished) ac.abort(); });
@@ -172,9 +174,11 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     if (direct && keep) addPlot(g.st, direct, e.turns.length ? e.turns.at(-1).n + 1 : 0);
     const n = e.turns.length ? e.turns.at(-1).n + 1 : 0;
     let ev = null;
+    // Someone in the story may act on their own goal this turn. Not when the player directs the story.
+    const move = action && !direct ? whoActs(g.st, n) : null;
     const near = await nearIn(e, [action, direct].filter(Boolean).join(' '), ac.signal); if (ac.signal.aborted) throw stopped();
     // Check that the turn fits before anything is asked of the AI, so a direction that's too long is caught at once.
-    const passage = cut => narratePrompt(g, e.turns, action, ev || { verdict: 'trivial', outcome: 'trivial' }, { ...cfg.memory, near, cut }, direct), full = ai.room?.(storyRoom(g, cfg.ai)); let room = full;
+    const passage = cut => narratePrompt(g, e.turns, action, ev || { verdict: 'trivial', outcome: 'trivial' }, { ...cfg.memory, near, move, cut }, direct), full = ai.room?.(storyRoom(g, cfg.ai)); let room = full;
     if (room && !(g.world.resumeText && !action && !direct && !e.turns.length)) {
       // With no room for a passage of the length asked for, a shorter one is better than none.
       if (fit(passage, room).over > 0) room = Math.max(room, ai.room(400));
@@ -184,7 +188,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     if (action && !rollsOn(g)) { ev = { verdict: 'free', outcome: 'free', reason: '' }; out({ type: 'judge', ev }); }
     else if (action) {
       out({ type: 'status', text: 'Judging your action…' });
-      const { got } = await sendFitted(cut => judgePrompt(g, e.turns, action, { ...cfg.memory, near, cut }, direct), ai.room?.(300), p => ai.json(p, ac.signal, { model: cfg.ai.helperModel || undefined, whole: true, form: judgeForm(Object.keys(skillsOf(g))) }));
+      const { got } = await sendFitted(cut => judgePrompt(g, e.turns, action, { ...cfg.memory, near, goals: false, cut }, direct), ai.room?.(300), p => ai.json(p, ac.signal, { model: cfg.ai.helperModel || undefined, whole: true, form: judgeForm(Object.keys(skillsOf(g))) }));
       ev = resolve(g, got);
       out({ type: 'judge', ev });
     }
@@ -207,6 +211,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     if (ac.signal.aborted) throw stopped();
     const turn = { n, action: action || null, direct: direct || null, keep: !!(direct && keep), ev, text, ch: null, at: Date.now(), ...(resume ? { resumed: true } : {}) };
     turn.ch = applyState(g, j, n, text, ev, [action, direct].filter(Boolean).join('\n')); g.st.turn = n;
+    if (move) { spend(g.st, move.name, n); turn.move = { name: move.name, want: move.want, next: move.next }; }
     if (g.st.needGoal) {
       out({ type: 'status', text: 'Goal reached. Choosing the next one…' });
       let next = '';
@@ -232,7 +237,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
   } finally {
     finished = true; e.busy = false; res.end();
     if (e.pending) { e.pending = false; store.onExternal(e.dir); }
-    if (committed) { summarize(e); const t = e.turns.at(-1); if (images.wants({ ...t, ended: e.meta.st.ended }, e.meta.st.mem.events.findLast(x => x.n === t.n)?.key)) paint(e, t); }
+    if (committed) { summarize(e).then(() => plan(e)); const t = e.turns.at(-1); if (images.wants({ ...t, ended: e.meta.st.ended }, e.meta.st.mem.events.findLast(x => x.n === t.n)?.key)) paint(e, t); }
   }
 }
 // An earlier version of a turn, kept when you regenerate. Its game state stays in the states folder.
@@ -308,6 +313,17 @@ function paint(e, t) {
   });
 }
 
+// Think up what one of the story's people wants or does next, after a turn. At most one a turn, and a new turn stops it.
+async function plan(e) {
+  const st = e.meta.st, who = !e.busy && !st.ended && !ai.canned && nextToPlan(st); if (!who || e.planning) return;
+  const ac = e.planning = new AbortController();
+  try {
+    const p = goalPrompt(e.meta, who); if (ai.room && tokensIn(p) > ai.room(300)) return;
+    const j = await ai.json(p, ac.signal, { model: cfg.ai.helperModel || undefined, maxTokens: 220, temperature: 0.7, form: goalForm });
+    if (!ac.signal.aborted && !e.busy && e.meta.st === st && st.mem.ents.includes(who) && saveGoal(st, who.name, j)) store.commitMem(e);
+  } catch (err) { if (!ac.signal.aborted) say(`Could not think up what ${who.name} wants:`, err.message); }
+  finally { if (e.planning === ac) e.planning = null; }
+}
 async function summarize(e) {
   const s = e.meta.st, last = e.turns.at(-1)?.n || 0;
   if (e.summing || last - s.sumThrough <= (cfg.memory.summarizeAfter || 10)) return;
@@ -376,6 +392,7 @@ function memoryOp(e, b) {
   else if (b.op === 'chapter') { s.chapters = chaptersOf(s).map(c => ({ ...c })); const c = s.chapters[+b.i]; if (!c) throw new Error('That chapter was not found.'); c.text = String(b.text || '').slice(0, 2500); }
   else if (b.op === 'key') { const ev = m.events.find(x => x.n === +b.n); if (ev) { ev.key = !!b.on; if (b.on) ev.star = true; else { delete ev.star; if (ev.weight > 3) ev.weight = 3; } } }
   else if (b.op === 'delEnt') { const k = m.ents.findIndex(x => x.name === b.name); if (k >= 0) m.ents.splice(k, 1); }
+  else if (b.op === 'agenda') { if (b.on) delete s.agendaOff; else s.agendaOff = true; }
   else if (b.op === 'mergeEnt') mergeNotes(s, String(b.name), String(b.into));
   else if (b.op === 'putEnt') {
     const name = cleanName(b.name); if (!name) throw new Error('A note needs a name.');
@@ -383,6 +400,8 @@ function memoryOp(e, b) {
     const cur = b.old ? m.ents.find(x => x.name === b.old) : null;
     const clash = m.ents.find(x => x.name.toLowerCase() === name.toLowerCase() && x !== cur);
     if (clash) throw new Error(`There is already a note called ${clash.name}.`);
+    if (cur) moveGoal(s, cur.name, name);
+    if (b.goal && typeof b.goal === 'object' && type === 'character') { if (!saveGoal(s, name, b.goal) && s.agenda?.[name]) { const { [name]: _, ...rest } = s.agenda; s.agenda = rest; } }
     if (cur) Object.assign(cur, { name, type, note, ...(facts ? { facts } : {}) }); else m.ents.push({ name, type, note, facts: facts?.length ? facts : cleanFacts([note]), links: [], extra: '', first: s.turn, last: s.turn });
   } else if (b.op === 'hero') {
     // Who the hero is now, set by the player. set: from here on only the player changes the name and pronouns.
