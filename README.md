@@ -37,7 +37,7 @@ The `-ExecutionPolicy Bypass` part lets this one script run without changing you
 4. **Double-click `start.bat` once.** It creates `config.json` and starts the game, using a `vault` folder inside the Storyloom folder because it doesn't know another place yet. If that suits you, skip steps 5, 6 and 8. Otherwise close the window.
 5. **Open `config.json` in Notepad** and set `vaultPath` to your vault folder. Use double backslashes, like this:
    ```
-   "vaultPath": "C:\\Users\\Charles\\Documents\\Obsidian\\MyVault",
+   "vaultPath": "C:\\Users\\YOUR-NAME\\Documents\\Obsidian\\MyVault",
    ```
    If you pulled a different model, change `"model"` to match.
 6. **Double-click `start.bat` again** and open http://localhost:3000 in your browser.
@@ -355,7 +355,7 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 - `start.bat`: starts Storyloom
 ## Legal disclaimer
 
-Storyloom is a free AI story game for adults 18 and over. All people and characters in its stories are fictional, and any resemblance to real people is coincidental. An AI writes the stories and draws the pictures as you play, so they may be inaccurate, offensive or upsetting, and nobody reviews them first. Storyloom comes as is, with no warranty, and you use it at your own risk. By selecting I agree, you confirm you are 18 or older and accept the full Disclaimer and Liability Waiver, including its release of claims.
+Storyloom is a free AI story game for adults 18 and over. All people and characters in its stories are fictional, and any resemblance to real people is coincidental. An AI writes the stories and draws the pictures as you play, so they may be inaccurate, offensive or upsetting, and nobody reviews them first. Storyloom comes as is, with no warranty, and you use it at your own risk. By selecting I agree, you confirm you are 18 or older and accept the full Disclaimer and Liability Waiver, including its release of claims. By playing this game, you waive any and all legal rights and claims.
 
 The full disclaimer and liability waiver is in [TERMS.md](TERMS.md). Storyloom shows it the first time it opens, and again if it changes.
 
