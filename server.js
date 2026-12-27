@@ -11,11 +11,12 @@ import { TEMPLATE } from './lib/worldfiles.js';
 import { scanStory } from './lib/scan.js';
 import { ScanJobs } from './lib/scanjob.js';
 import { createImages, picFile, picRe, MODES, LOOKS } from './lib/images.js';
-import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, storyTokens, storyRoom, cutsPlot, repeatRules, rollsOn, steerOf } from './lib/engine.js';
-import { repeatFilter, writeFresh } from './lib/repeat.js';
-import { findTracked, changeTracked } from './lib/rules.js';
+import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, worldPrompt, applyState, nextGoalPrompt, factCount, storyTokens, storyRoom, cutsPlot, repeatRules, rollsOn, steerOf } from './lib/engine.js';
+import { repeatFilter, writeFresh, storyOnly } from './lib/repeat.js';
+import { skillsOf, findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
 import { cleanFacts, newName, heroNow, withHero, MAX_FACTS, MAX_HERO } from './lib/facts.js';
+import { BACKDROPS, MOODS, stateForm, judgeForm, mergeNotes, turnRecords, correctTurn } from './lib/records.js';
 import { fit, sendFitted, tokensIn } from './lib/fit.js';
 import { Store, unTurn } from './lib/store.js';
 import { createUpdater } from './lib/updater.js';
@@ -23,7 +24,6 @@ import { readTerms } from './lib/terms.js';
 import { createNotion, storyPages, TOKEN_PAGE } from './lib/notion.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const BACKDROPS = ['rain', 'storm', 'snow', 'stars', 'city', 'embers', 'fog', 'plain'], MOODS = ['calm', 'warm', 'tense', 'danger', 'mystery', 'sad', 'joyful'];
 if (+process.versions.node.split('.')[0] < 22) { console.error(`Storyloom needs Node.js 22 or newer. You have ${process.versions.node}. Get the LTS version from https://nodejs.org`); process.exit(1); }
 const say = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
@@ -135,6 +135,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
   let replaced = null;
   try {
     store.pullEdits(e);
+    if (!regen) store.beforeTurn(e);
     if (regen) {
       replaced = e.turns.at(-1); if (!replaced) throw new Error('There is no turn to regenerate yet.');
       const prev = e.turns.at(-2), prevSt = prev ? store.stateAt(e, prev) : clone(g.initial);
@@ -160,7 +161,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     if (action && !rollsOn(g)) { ev = { verdict: 'free', outcome: 'free', reason: '' }; out({ type: 'judge', ev }); }
     else if (action) {
       out({ type: 'status', text: 'Judging your action…' });
-      const { got } = await sendFitted(cut => judgePrompt(g, e.turns, action, { ...cfg.memory, cut }, direct), ai.room?.(300), p => ai.json(p, ac.signal, { model: cfg.ai.helperModel || undefined, whole: true }));
+      const { got } = await sendFitted(cut => judgePrompt(g, e.turns, action, { ...cfg.memory, cut }, direct), ai.room?.(300), p => ai.json(p, ac.signal, { model: cfg.ai.helperModel || undefined, whole: true, form: judgeForm(Object.keys(skillsOf(g))) }));
       ev = resolve(g, got);
       out({ type: 'judge', ev });
     }
@@ -174,11 +175,12 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
       const maxTokens = storyTokens(g, cfg.ai); let tries = 0;
       const write = onText => { if (tries++) out({ type: 'status', text: 'That was repeating itself. Writing it again…' }); return sendFitted(passage, room, p => ai.stream(p, onText, ac.signal, { maxTokens })).then(r => { left = r.cut; return r.got; }); };
       text = (await writeFresh(write, t => out({ type: 'text', text: t }), ai.canned ? {} : repeatRules(g, e.turns, action, direct))).trim();
+      text = storyOnly(text);
       if (room !== full) text = wholeSentences(text);
     }
     if (!text) throw new Error('The storyteller returned nothing. Try again.');
     out({ type: 'status', text: 'Updating memory…' });
-    let j = null; try { j = (await sendFitted(cut => statePrompt(g, action, ev, text, direct, steerOf(e.turns), cut), ai.room?.(800), p => ai.json(p, ac.signal, { whole: true }))).got; } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
+    let j = null; try { j = (await sendFitted(cut => statePrompt(g, action, ev, text, direct, steerOf(e.turns), cut), ai.room?.(800), p => ai.json(p, ac.signal, { whole: true, form: stateForm(g, factCount(g, text)) }))).got; } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
     if (ac.signal.aborted) throw stopped();
     const turn = { n, action: action || null, direct: direct || null, keep: !!(direct && keep), ev, text, ch: null, at: Date.now(), ...(resume ? { resumed: true } : {}) };
     turn.ch = applyState(g, j, n, text, ev, [action, direct].filter(Boolean).join('\n')); g.st.turn = n;
@@ -343,6 +345,7 @@ function memoryOp(e, b) {
   if (b.op === 'summary') s.summary = String(b.text || '').slice(0, 3000);
   else if (b.op === 'key') { const ev = m.events.find(x => x.n === +b.n); if (ev) ev.key = !!b.on; }
   else if (b.op === 'delEnt') { const k = m.ents.findIndex(x => x.name === b.name); if (k >= 0) m.ents.splice(k, 1); }
+  else if (b.op === 'mergeEnt') mergeNotes(s, String(b.name), String(b.into));
   else if (b.op === 'putEnt') {
     const name = cleanName(b.name); if (!name) throw new Error('A note needs a name.');
     const type = TYPES.includes(b.type) ? b.type : 'character', note = String(b.note || '').trim().slice(0, 300), facts = Array.isArray(b.facts) ? cleanFacts(b.facts).slice(0, MAX_FACTS) : null;
@@ -531,6 +534,9 @@ const server = http.createServer(async (req, res) => {
       }
       if (p[2] === 'version' && M === 'POST') { useVersion(e, +(await body(req)).k); return send(res, 200, pub(e)); }
       if (p[2] === 'edit' && M === 'POST') { const b = await body(req); store.editTurn(e, +b.n, b.text); return send(res, 200, pub(e)); }
+      // "That's not right": what this turn put in the records, and corrections to it.
+      if (p[2] === 'records' && M === 'GET') { const t = e.turns.find(x => x.n === +p[3]); return t ? send(res, 200, { list: turnRecords(e.meta.st, t, e.meta.st.hideObj && !e.meta.st.ended), summed: t.n <= (e.meta.st.sumThrough ?? -1) }) : fail(res, 404, 'That turn was not found.'); }
+      if (p[2] === 'records' && M === 'POST') { const b = await body(req); store.correct(e, +p[3], (states, t) => correctTurn(states, t, b.fixes, b.item)); return send(res, 200, pub(e)); }
       if (p[2] === 'branch' && M === 'POST') { const e2 = store.branch(e, +(await body(req)).n); say(`Started a new playthrough from turn ${e2.meta.branchFrom} of "${e.dir}".`); return send(res, 200, pub(e2)); }
       if (p[2] === 'save' && M === 'POST') { const name = String((await body(req)).name || '').trim().slice(0, 60) || `Turn ${e.meta.st.turn}`; store.backup(e, 'save', name); return send(res, 200, { backups: store.backups(e) }); }
       if (p[2] === 'undo' && M === 'POST') { store.undo(e); return send(res, 200, pub(e)); }

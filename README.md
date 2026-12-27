@@ -52,7 +52,7 @@ You don't need to run setup again for a new version. In **Settings** on the star
 
 - **What changes:** only the program's own files. `config.json`, your vault (stories, worlds, saves, scans), and anything else that isn't part of the program stay as they are. If you edited a program file yourself, the old copy is saved in `.storyloom-update-backup` first.
 - **Restarting:** Storyloom restarts itself with the new version and the page reloads. If it doesn't come back, close the Storyloom window and start it again.
-- **Signing in:** the GitHub repository is private, so Storyloom has to sign in. With **Git** installed (`winget install Git.Git`, or say yes in setup), a GitHub sign-in window opens the first time and Git remembers it. Without Git, put a read-only GitHub token in `config.json` as `"update": { "token": "..." }`.
+- **Signing in:** none needed. The GitHub repository is public, and Storyloom uses **Git** when it's installed or downloads a zip when it isn't.
 - **The first time:** versions before v20 don't have the button, so install v20 from its zip once. Updates after that come through the button.
 - Settings in `config.json` under `update`: `repo` (whats-a-script/Storyloom), `branch` (main), `method` (git or zip), `token`, and `check` (false stops the check at startup).
 
@@ -303,6 +303,9 @@ If you want nicer voices later, a local voice engine like Piper could be added. 
 ### Changes that stick
 
 - **Your character:** the character panel shows who your character is now. When something about them changes for good, such as a new body, a pregnancy, a scar or a job, Storyloom adds it by itself, crosses out what it replaced and lists both under the turn. A new name counts when you type it yourself.
+- **That's not right**, under each turn, shows everything the turn put in the records, so you can take back what is wrong, change the words, or add something you have that was missed. The states saved from that turn on are corrected too, so undo doesn't bring the mistake back. The passage itself stays as it is.
+- **Merge with another note**, when you edit a note in the Memory panel, joins two notes about the same person or thing. The old name still finds the note.
+- **Before anything is saved**, Storyloom checks the report: it drops things and people that the passage never mentions, and things you already carry.
 - **Edit character** sets the name, pronouns and what is true about them now, one thing on each line. The storyteller reads it every turn, near the end of what it is told, and follows it over the world's own text, the summary and earlier turns. Once you have saved it, only you change the name and pronouns. Use it once for a story from before v35 whose character has changed. You can also edit the list in your character's note in Obsidian.
 - **People, places, items and groups** have a line about where things stand now, which changes as the story moves, and a list of facts that stays until the story changes them. Both can be edited in the Memory panel or in Obsidian.
 - The AI can still miss a change or note a wrong one. Check the list under the turn, and correct it in the editor.
@@ -338,6 +341,7 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 - `server.js`: the local server
 - `lib/engine.js`: rules, prompts, dice and memory paging
 - `TERMS.md`, `lib/terms.js`: the disclaimer and waiver, and the check that it was agreed to
+- `lib/records.js`: the form the record keeper fills in, the checks before saving, and correcting a turn
 - `lib/facts.js`: what is true about the hero and everything in the story
 - `lib/fit.js`: keeps each turn within what the model can read at once
 - `lib/notes.js`: writes the Obsidian notes and reads your edits
