@@ -5,9 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Storyloom</title>
 <link rel="icon" type="image/svg+xml" href="/logo-small.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Literata:opsz,wght@7..72,400;7..72,600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/fonts.css">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#f4f1fb,#16111e);--panel:light-dark(#ffffff,#211a2c);--panel2:light-dark(#ebe5f6,#2b2238);
@@ -226,6 +224,12 @@ body.livebg #feed .turn{background:color-mix(in srgb,var(--bg) 87%,transparent);
  .layout.withpanel #scrim{display:none!important}
  .ptabs .close{display:none}
 }
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:normal}
+/* the disclaimer, before the start menu */
+.agree{display:grid;gap:14px;background:var(--panel);color:var(--ink);border-radius:20px;padding:20px;text-align:left}
+.agree h2{font-size:24px}.agree p{margin:0}.agree summary{cursor:pointer;font-weight:700;min-height:32px}
+.terms{max-height:45dvh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:8px;font-size:15px}
+.terms h3{font-size:17px;margin:16px 0 6px}.terms p{margin:0 0 .7em}.terms ul{margin:0 0 .7em;padding-left:20px}
 /* modal */
 #modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
 #modal .box{background:var(--panel);border-radius:20px;padding:20px;width:min(440px,100%);display:grid;gap:14px;max-height:90dvh;overflow:auto}
@@ -240,6 +244,7 @@ body.livebg #feed .turn{background:color-mix(in srgb,var(--bg) 87%,transparent);
   <div id="stArt"></div>
   <div class="in">
     <h1><img src="/logo.svg" alt="">Storyloom</h1>
+    <section id="stAgree" class="agree" aria-labelledby="agH" hidden></section>
     <nav id="stMenu" aria-label="Start menu" hidden>
       <button type="button" id="stGo"><b>Continue</b><span id="stGoS"></span></button>
       <button type="button" id="stNew"><b>New story</b><span>Choose a world and a character</span></button>
@@ -339,7 +344,8 @@ body.livebg #feed .turn{background:color-mix(in srgb,var(--bg) 87%,transparent);
   </header>
   <div class="layout" id="layout">
     <div class="col">
-      <div id="feed" aria-live="polite"></div>
+      <div id="feed"></div>
+      <div id="srFeed" class="sr" aria-live="polite"></div>
       <div class="composer">
         <div class="in">
           <div class="nbar" id="nBar" hidden><span class="lbl" id="nLbl">Narrator</span><button type="button" id="nPlay">Pause</button><button type="button" id="nSkip">Skip</button><button type="button" id="nAgain">Read again</button></div>
@@ -508,7 +514,21 @@ async function reload(){
 /* ---------- start menu and Load game ---------- */
 function goStart(){show('start');reload()}
 function goLoad(){show('load');reload()}
+// TERMS.md as headings, lists and paragraphs.
+const termsHTML=t=>t.split(/\n\s*\n/).map(b=>/^#+ /.test(b)?`<h3>${esc(b.replace(/^#+ /,''))}</h3>`:/^- /.test(b)?`<ul>${b.split('\n').map(l=>`<li>${esc(l.replace(/^- /,''))}</li>`).join('')}</ul>`:`<p>${esc(b)}</p>`).join('');
+async function renderAgree(){
+  const box=$('#stAgree');$('#stMenu').hidden=true;$('#upNote').innerHTML='';if(!box.hidden)return;
+  let t;try{t=await api('/api/terms')}catch(e){$('#stLine').textContent=e.message;return}
+  box.innerHTML=`<h2 id="agH" tabindex="-1">Before you play</h2><p>${esc(t.short)}</p><details><summary>Read the full disclaimer and liability waiver</summary><div class="terms" tabindex="0" role="region" aria-label="Full disclaimer and liability waiver">${termsHTML(t.full)}</div></details>${t.here?'<div class="row"><button class="btn pri" id="agYes">I agree, and I am 18 or older</button><button class="btn" id="agNo">I don’t agree</button></div>':'<p><b>Agree on the computer that runs Storyloom, then reload this page.</b></p>'}<span class="small muted" id="agS" role="status"></span>`;
+  box.hidden=false;
+  if(!t.here)return;
+  $('#agYes').onclick=async()=>{$('#agYes').disabled=true;try{await api('/api/terms',{method:'POST',body:{id:t.id,adult:true}});box.hidden=true;box.innerHTML='';await reload();$('#stMenu').querySelector('button:not([hidden]):not(:disabled)')?.focus()}catch(e){$('#agS').textContent=e.message;$('#agYes').disabled=false}};
+  $('#agNo').onclick=()=>{$('#agS').textContent='Storyloom can’t be used without agreeing. You can close this page and the Storyloom window. Nothing has been changed.'};
+}
+async function termsBox(){try{const t=await api('/api/terms');modal(`<h2>Disclaimer and waiver</h2><p style="margin:0">${esc(t.short)}</p><div class="terms" tabindex="0" role="region" aria-label="Full disclaimer and liability waiver">${termsHTML(t.full)}</div><div class="row" style="justify-content:flex-end"><button class="btn pri" data-close>Close</button></div>`)}catch(e){errBox(e.message)}}
 function renderStart(){
+  if(info.agreed===false){$('#stArt').innerHTML=worlds[0]?scene(worlds[0].look,worlds[0].title):'';$('#stLine').textContent=`Storyloom ${ver(info.version)}`;renderAgree();return}
+  $('#stAgree').hidden=true;
   const g=games[0],w=g?g.world:worlds[0],n=games.length;
   $('#stArt').innerHTML=w?scene(w.look,w.title):'';
   $('#stGo').hidden=!g;if(g)$('#stGoS').textContent=`${g.world.title} · ${g.char.name}, turn ${g.st.turn}`;
@@ -795,7 +815,7 @@ function renderFeed(){
     if(s.ended)h+=`<div class="icard ended"><h2>${s.ended==='victory'?'Victory':'Defeat'}</h2><p class="muted">${esc(s.ended==='victory'?w.victory:w.defeat)}</p><div class="row" style="justify-content:center"><button class="btn" id="keepOn">Keep playing</button><button class="btn pri" id="newAdv">New adventure</button></div></div>`;
     if(picError&&!lastErr)h+=`<p class="small muted" style="margin:0">Picture skipped: ${esc(picError)}</p>${picCode?'<div class="row"><button class="btn sm" id="luNew">Enter a new code</button></div>':''}`;
     if(turnNote&&!lastErr)h+=`<p class="small muted" style="margin:0">${esc(turnNote)}</p>`;
-    if(lastErr)h+=`<div class="err">${esc(lastErr)} <div class="row" style="margin-top:8px"><button class="btn sm pri" id="errRetry">Try again</button>${errLong&&pendingAction&&!pendingAction.regen?'<button class="btn sm" id="errEdit">Edit it first</button>':''}</div></div>`;
+    if(lastErr)h+=`<div class="err" role="alert">${esc(lastErr)} <div class="row" style="margin-top:8px"><button class="btn sm pri" id="errRetry">Try again</button>${errLong&&pendingAction&&!pendingAction.regen?'<button class="btn sm" id="errEdit">Edit it first</button>':''}</div></div>`;
   }
   $('#feed').innerHTML=h;
   $('#showAll')&&($('#showAll').onclick=()=>{showAll=true;renderFeed()});
@@ -842,12 +862,14 @@ $('#act').addEventListener('input',fit);
 const nearBottom=()=>window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-240;
 const toBottom=()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 
+// Screen readers get each passage once, when it is finished, instead of every piece as it is written.
+function announce(t){if(!t)return;$('#srFeed').innerHTML=`<p>Turn ${t.n}</p>${paras(t.text)}`}
 // One streamed turn: a new turn or a regenerated one. Cancel stops it and nothing is saved.
 async function streamTurn(path,body,{action,direct,keep,status}){
   if(busy||!game)return;
   if(TTS.ok)speechSynthesis.cancel();
   const g=game;busy=true;lastErr=null;errLong=false;turnNote='';viewN=null;renderFeed();
-  $('#pending').innerHTML=`${dirHTML(direct,keep)}${action?`<div class="you">${esc(action)}</div>`:''}<div id="pCheck"></div><div class="narr" id="pNarr"></div><div class="status" id="pStat"><span class="spin"></span><span>${status}</span></div>`;
+  $('#pending').innerHTML=`${dirHTML(direct,keep)}${action?`<div class="you">${esc(action)}</div>`:''}<div id="pCheck"></div><div class="narr" id="pNarr"></div><div class="status" id="pStat" role="status"><span class="spin"></span><span>${status}</span></div>`;
   toBottom();
   let done=false,cancelled=false;abortCtl=new AbortController();
   try{
@@ -864,7 +886,7 @@ async function streamTurn(path,body,{action,direct,keep,status}){
         if(d.type==='status'){const s=$('#pStat span:last-child');if(s)s.textContent=d.text}
         else if(d.type==='judge'){$('#pCheck').innerHTML=checkHTML(d.ev);const dd=$('#pCheck .die');if(dd&&!matchMedia('(prefers-reduced-motion:reduce)').matches){for(let k=0;k<7;k++){dd.innerHTML=die(1+((k*7+d.ev.roll)%(d.ev.die||6)),d.ev.die||6);await sleep(70)}dd.innerHTML=die(d.ev.roll)}}
         else if(d.type==='text'){const stick=nearBottom();$('#pNarr').innerHTML=paras(d.text);if(stick)window.scrollTo(0,document.documentElement.scrollHeight)}
-        else if(d.type==='done'){take(d);turnNote=d.note||'';done=true;pendingAction=null;verView={};speak(turns.at(-1)?.text)}
+        else if(d.type==='done'){take(d);turnNote=d.note||'';done=true;announce(turns.at(-1));pendingAction=null;verView={};speak(turns.at(-1)?.text)}
         else if(d.type==='error'){errLong=!!d.long;if(d.cancelled)cancelled=true;throw new Error(d.message)}
       }
     }
@@ -1120,7 +1142,7 @@ function openMenu(inStory){
   menuStory=inStory;const a=info.ai||{};
   modal(`<h2>${inStory?'Menu':'Settings'}</h2>
   <div class="icard" style="padding:12px"><b>Storyteller:</b> ${esc(info.backend)} (${esc(info.model)})<br><span class="small muted">${esc(a.note||'')}. Change it in config.json and restart Storyloom.</span>${info.gpu&&info.gpu.share<0.1?`<p class="small" style="margin:6px 0 0">The storyteller is running on your processor (this PC has no graphics card it can use), so turns take a while. A small model like hermes3:3b is several times faster: run setup.bat again to switch.</p>`:info.gpu&&info.gpu.share<0.9?`<p class="small" style="margin:6px 0 0">Only ${Math.round(info.gpu.share*100)}% of the model fits on your graphics card, so turns are slower. Close other programs, or pick a smaller model.</p>`:''}</div>
-  <div><b>Program</b><p class="small" style="margin:4px 0 6px">Storyloom ${ver(info.version)}. <span id="mUpSt">${info.update?.available?`${ver(info.update.latest)} is out.`:info.update?.error?'Couldn\'t check for updates: '+esc(info.update.error):info.update?'This is the newest version.':''}</span></p><div class="row"><button class="btn sm" id="mUpCheck">Check for updates</button><button class="btn sm ${info.update?.available?'pri':''}" id="mUpGo">Update Storyloom</button></div><div class="small" id="mUpRes" style="margin-top:6px"></div></div>
+  <div><b>Program</b><p class="small" style="margin:4px 0 6px">Storyloom ${ver(info.version)}. <span id="mUpSt">${info.update?.available?`${ver(info.update.latest)} is out.`:info.update?.error?'Couldn\'t check for updates: '+esc(info.update.error):info.update?'This is the newest version.':''}</span></p><div class="row"><button class="btn sm" id="mTerms">Disclaimer</button> <button class="btn sm" id="mUpCheck">Check for updates</button><button class="btn sm ${info.update?.available?'pri':''}" id="mUpGo">Update Storyloom</button></div><div class="small" id="mUpRes" style="margin-top:6px"></div></div>
   <div><b>Scene pictures</b>${info.images?.enabled?`<div class="row" style="margin-top:6px">${[['off','Off'],['key','Big moments'],['every','Every turn']].map(([v,l])=>`<label class="switch"><input type="radio" name="imgMode" value="${v}" ${info.images.mode===v?'checked':''}> ${l}</label>`).join('')}</div><p class="small muted" style="margin:4px 0 0"><span id="picNote">${esc(info.images.note||'')}</span>. Pictures are drawn by the image app on your PC and saved in your vault with each turn.</p><div class="row" style="margin-top:6px"><span class="small">Picture look:</span>${[['world','World\'s art style'],['photo','Realistic photo']].map(([v,l])=>`<label class="switch"><input type="radio" name="imgLook" value="${v}" ${(info.images.look||'world')===v?'checked':''}> ${l}</label>`).join('')}</div>`:`<p class="small muted" style="margin:4px 0 0">Not set up yet. Connect Locally Uncensored below.</p>`}<div class="row" style="margin-top:6px"><button class="btn sm" id="mPicTest">Test pictures</button></div>${picAppHTML()}<div id="mPicRes" class="small" role="status"></div></div>
  ${info.models?`<div class="icard" style="padding:12px;display:grid;gap:8px"><b>Models</b><span class="small muted">A model for each job. Smaller models are faster; on a PC without a graphics card, 3B models such as hermes3:3b and qwen2.5:3b work best.</span>
   ${[['model','Storyteller (writes the story and keeps the records)',false],['scanModel','Story scanning',true],['helperModel','Quick jobs (the rules check for each action)',true]].map(([k,l,same])=>`<div><label for="md_${k}">${l}</label><select id="md_${k}">${same?`<option value="" ${!info.models[k]?'selected':''}>Same as the storyteller</option>`:''}${[...new Set([...(info.models.installed||[]),info.models[k]].filter(Boolean))].map(n=>`<option value="${esc(n)}" ${n===info.models[k]?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`).join('')}
@@ -1136,6 +1158,7 @@ function openMenu(inStory){
   $('#mBox').querySelectorAll('[name=imgLook]').forEach(r=>r.onchange=async()=>{try{await api('/api/settings',{method:'POST',body:{imageLook:r.value}});info.images.look=r.value}catch(e){errBox(e.message)}});
   $('#mBox').querySelectorAll('[name=bgMode]').forEach(r=>r.onchange=()=>{prefs.bg=r.value;savePrefs();updateBg()});
   $('#mUpCheck').onclick=async()=>{const b=$('#mUpCheck');b.disabled=true;$('#mUpSt').textContent='Checking…';try{const r=await api('/api/update/check',{method:'POST',body:{}});info.update=r.update;$('#mUpSt').textContent=r.update.available?`${ver(r.update.latest)} is out.`:r.update.error?'Couldn\'t check: '+r.update.error:'This is the newest version.';if(r.update.changes&&r.update.available)$('#mUpRes').textContent=r.update.changes.replace(/^## /gm,'').replace(/\*\*/g,'')}catch(err){$('#mUpSt').textContent=err.message}b.disabled=false};
+  $('#mTerms').onclick=termsBox;
   $('#mUpGo').onclick=()=>runUpdate($('#mUpGo'),$('#mUpRes'));
   wirePicApp();checkPicApp();
   $('#mPicTest').onclick=async()=>{const b=$('#mPicTest'),o=$('#mPicRes');b.disabled=true;o.innerHTML=`<span class="status"><span class="spin"></span>Drawing a test picture. The first one after starting ${picApp()} can take a minute or two while it loads the model…</span>`;

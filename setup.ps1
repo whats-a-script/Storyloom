@@ -9,7 +9,7 @@
     1. Checks for Node.js 22 or newer, and offers to install it with winget.
     2. Checks for Ollama, offers to install it, and makes sure it's running.
     3. Looks at your graphics card and suggests a storyteller model, then downloads it.
-    4. Finds your Obsidian vaults so you can pick where the notes go.
+    4. Asks where your stories go: a plain folder, or an Obsidian vault if you use one.
     5. Optional: sets up scene pictures with Locally Uncensored, a free AI app (asks first).
     6. Saves your choices in config.json (keeping any other settings you changed).
     7. Offers a desktop shortcut.
@@ -336,39 +336,42 @@ try {
   }
 
   # 4. Vault
-  Step 4 'Choosing the Obsidian vault for your story notes'
+  Step 4 'Choosing where your stories are kept'
   if (-not $VaultPath) {
     $current = $cfg.vaultPath
     $vaults = Get-ObsidianVaults
-    $options = @()
-    if (Valid-Vault $current) { $options += $current }
+    # The folder in use, a plain one, then Obsidian vaults.
+    $plain = Join-Path $Here 'vault'; $options = @(); $inUse = Valid-Vault $current
+    if ($inUse) { $options += $current }
+    if ($options -notcontains $plain) { $options += $plain }
     foreach ($v in $vaults) { if ($options -notcontains $v) { $options += $v } }
-    if ($options.Count -gt 0) {
-      Say '  Storyloom puts a "Storyloom" folder inside the vault you pick.'
+    if ($inUse -or $vaults) {
+      Say '  Your stories are saved as notes in a folder. A plain folder is all you need.'
+      Say '  If you use Obsidian, pick your vault to read and edit them there.'
       for ($i = 0; $i -lt $options.Count; $i++) {
-        $tag = ''; if ($options[$i] -eq $current) { $tag = '  (current)' }
-        Say "    $($i + 1). $($options[$i])$tag"
+        $tag = ''; if ($vaults -contains $options[$i]) { $tag = '  (Obsidian vault)' }; if ($options[$i] -eq $current) { $tag += '  (current)' }
+        $name = $options[$i]; if ($name -eq $plain) { $name = 'A plain folder inside Storyloom' }
+        Say "    $($i + 1). $name$tag"
       }
       Say "    $($options.Count + 1). Type a different folder"
-      Say "    $($options.Count + 2). Make a new vault folder inside Storyloom"
       $pick = Ask 'Pick a number' '1'
       $n = 0; [void][int]::TryParse($pick, [ref]$n)
       if ($n -ge 1 -and $n -le $options.Count) { $VaultPath = $options[$n - 1] }
-      elseif ($n -eq $options.Count + 2) { $VaultPath = Join-Path $Here 'vault' }
-      else { $VaultPath = Ask 'Full path to your vault folder' '' }
+      else { $VaultPath = Ask 'Full path to the folder' '' }
     } else {
-      Say "  I couldn't find an Obsidian vault on this PC."
-      $VaultPath = Ask 'Full path to your vault folder (or press Enter to make one inside Storyloom)' (Join-Path $Here 'vault')
+      Say '  Your stories are saved as notes in a folder inside Storyloom.'
+      Say '  You can also read and edit them in Obsidian, a free notes app, but you do not need it.'
+      $VaultPath = Ask 'Press Enter to use that folder, or type the full path of another one' $plain
     }
   }
   if (-not (Test-Path $VaultPath)) {
     if (YesNo "The folder $VaultPath doesn't exist yet. Create it?") { New-Item -ItemType Directory -Path $VaultPath -Force | Out-Null }
-    else { throw 'No vault folder was chosen. Run setup again when you know which folder to use.' }
+    else { throw 'No folder was chosen. Run setup again when you know which one to use.' }
   }
   $VaultPath = (Resolve-Path $VaultPath).Path
   $folder = "Storyloom"; if ($cfg.folder) { $folder = $cfg.folder }
-  Ok "Notes will go in $VaultPath\$folder"
-  if ($VaultPath -eq (Join-Path $Here 'vault')) { Say '  In Obsidian, use "Open folder as vault" and pick that folder to see your notes.' }
+  Ok "Stories will go in $VaultPath\$folder"
+  if ($VaultPath -eq (Join-Path $Here 'vault')) { Say '  To use Obsidian later, choose "Open folder as vault" and pick that folder to see your notes.' }
 
   # 5. Pictures
   Step 5 'Scene pictures (optional)'
@@ -469,7 +472,7 @@ try {
   Say '  - Keep the Storyloom window open while you play; close it to stop.'
   Say '  - To play on your phone, open the phone link shown in that window while your phone is on the same Wi-Fi.'
   Say '  - The first time, Windows may ask whether Node.js can use the network. Choose Allow on private networks.'
-  Say '  - Run this setup again any time to change the model or vault.'
+  Say '  - Run this setup again any time to change the model or where stories are kept.'
   Say '  - To get a new version, press Update Storyloom in the menu (or run update.bat). You do not need to run setup again.'
 }
 catch {
