@@ -4,7 +4,7 @@ Dec 26, 2026
 
 ## Short notice
 
-Storyloom is a free AI story game for adults 18 and over. All people and characters in its stories are fictional, and any resemblance to real people is coincidental. An AI writes the stories and draws the pictures as you play, so they may be inaccurate, offensive or upsetting, and nobody reviews them first. Storyloom comes as is, with no warranty, and you use it at your own risk. By selecting I agree, you confirm you are 18 or older and accept the full Disclaimer and Liability Waiver, including its release of claims.
+Storyloom is a free AI story game for adults 18 and over. All people and characters in its stories are fictional, and any resemblance to real people is coincidental. An AI writes the stories and draws the pictures as you play, so they may be inaccurate, offensive or upsetting, and nobody reviews them first. Storyloom comes as is, with no warranty, and you use it at your own risk. By selecting I agree, you confirm you are 18 or older and accept the full Disclaimer and Liability Waiver, including its release of claims. By playing this game, you waive any and all legal rights and claims.
 
 ## Full disclaimer and liability waiver
 
@@ -82,6 +82,8 @@ STORYLOOM IS PROVIDED “AS IS” AND “AS AVAILABLE”, WITH ALL FAULTS. TO TH
 YOU USE STORYLOOM VOLUNTARILY AND AT YOUR OWN RISK. You understand the risks include upsetting or inaccurate AI-made content, loss of data, software conflicts, heavy use of your computer and problems caused by other companies’ software.
 
 Please note that we are not responsible for the use or misuse of Storyloom.
+
+BY PLAYING THIS GAME, YOU WAIVE ANY AND ALL LEGAL RIGHTS AND CLAIMS.
 
 TO THE FULLEST EXTENT THE LAW ALLOWS, YOU RELEASE AND WAIVE ALL CLAIMS AGAINST [LEGAL NAME], AND ANYONE WHO HELPED MAKE OR DISTRIBUTE STORYLOOM, THAT ARISE FROM YOUR USE OF STORYLOOM OR ITS AI-MADE CONTENT. THIS INCLUDES CLAIMS BASED ON OUR ORDINARY NEGLIGENCE.
 
