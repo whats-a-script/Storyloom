@@ -13,7 +13,7 @@ mkdir -p "$tmp/program" "$tmp/runtime" dist
 git archive "$commit" | tar -x -C "$tmp/program"
 rm -rf "$tmp/program/.github" "$tmp/program/installer"
 # Never ship anyone's settings or stories.
-for f in config.json vault node_modules .storyloom-version.json .storyloom-files.json; do
+for f in config.json vault voice node_modules .storyloom-version.json .storyloom-files.json; do
   if [ -e "$tmp/program/$f" ]; then echo "$f is in the commit and must not be installed." >&2; exit 1; fi
 done
 

@@ -2,6 +2,9 @@
 
 Update Storyloom shows the entries newer than the version you had.
 
+## v43
+- **A natural reading voice:** in a story, press the speaker button, then **Get the natural voice**. It's a free download of about 155 MB that runs on the computer that runs Storyloom, so nothing you read is sent anywhere. Pick from ten American and British voices. Phones can use it too. The voices of your device are still there, and **Remove them** takes the download away again.
+
 ## v42
 - **Share a world:** a **Share** button on each world saves it as one file. Another player adds it with **Add story**, **Load a file**. The file holds only the world, never your playthroughs, notes or settings. For a world made from a story you loaded, the word-for-word passage is left out unless you ask for it.
 

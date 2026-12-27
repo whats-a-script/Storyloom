@@ -15,7 +15,7 @@ mkdir -p "$prog/runtime" "$app/MacOS" "$app/Resources" "$tmp/scripts" "$tmp/reso
 
 git archive "$commit" | tar -x -C "$prog"
 # Never ship anyone's settings or stories.
-for f in config.json vault node_modules .storyloom-version.json .storyloom-files.json; do
+for f in config.json vault voice node_modules .storyloom-version.json .storyloom-files.json; do
   if [ -e "$prog/$f" ]; then echo "$f is in the commit and must not be installed." >&2; exit 1; fi
 done
 
