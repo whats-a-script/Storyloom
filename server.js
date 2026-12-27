@@ -11,12 +11,13 @@ import { TEMPLATE } from './lib/worldfiles.js';
 import { scanStory } from './lib/scan.js';
 import { ScanJobs } from './lib/scanjob.js';
 import { createImages, picFile, picRe, MODES, LOOKS } from './lib/images.js';
-import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, wholePrompt, worldPrompt, applyState, nextGoalPrompt, factCount, storyTokens, storyRoom, cutsPlot, repeatRules, rollsOn, steerOf } from './lib/engine.js';
+import { judgePrompt, resolve, narratePrompt, statePrompt, summaryPrompt, wholePrompt, worldPrompt, applyState, nextGoalPrompt, factCount, notedIn, storyTokens, storyRoom, cutsPlot, repeatRules, rollsOn, steerOf } from './lib/engine.js';
 import { repeatFilter, writeFresh, storyOnly } from './lib/repeat.js';
 import { skillsOf, findTracked, changeTracked } from './lib/rules.js';
 import { createAI, stopped } from './lib/ai.js';
 import { cleanFacts, newName, heroNow, withHero, MAX_FACTS, MAX_HERO } from './lib/facts.js';
 import { chaptersOf, foldChapter, closeChapter } from './lib/chapters.js';
+import { present, talkPrompt, cleanAnswer, talkText, MOST_SAID } from './lib/talk.js';
 import { STAKES } from './lib/stakes.js';
 import { nextToPlan, whoActs, goalPrompt, goalForm, saveGoal, spend, moveGoal } from './lib/goals.js';
 import { closest, MEANING_MODEL } from './lib/meaning.js';
@@ -97,7 +98,10 @@ const scans = new ScanJobs({
 scans.kick();
 
 /* ---------- helpers ---------- */
-const pub = e => ({ game: { id: e.id, dir: e.dir, world: e.meta.world, char: heroNow(e.meta), st: e.meta.st, createdAt: e.meta.createdAt, updatedAt: e.meta.updatedAt, parentId: e.meta.parentId || null, branchFrom: e.meta.branchFrom ?? null, approx: !!e.approx }, turns: e.turns, canUndo: store.canUndo(e), recovered: e.recovered || null, pics: Object.fromEntries(store.pics(e)), painting: [...(e.painting || [])], picError: e.picError || null , picCode: !!e.picCode});
+// A talk that isn't finished yet is kept beside the save, so closing the window doesn't lose it.
+const talkOf = e => { if (e.talk === undefined) e.talk = readJSON(store.sl(e.dir, 'talk.json'), null); return e.talk && e.talk.after === (e.turns.at(-1)?.n ?? -1) && e.talk.lines?.length ? e.talk : null; };
+function keepTalk(e, t) { e.talk = t; atomicWrite(store.sl(e.dir, 'talk.json'), JSON.stringify(t)); }
+const pub = e => ({ game: { id: e.id, dir: e.dir, world: e.meta.world, char: heroNow(e.meta), st: e.meta.st, createdAt: e.meta.createdAt, updatedAt: e.meta.updatedAt, parentId: e.meta.parentId || null, branchFrom: e.meta.branchFrom ?? null, approx: !!e.approx }, turns: e.turns, talk: talkOf(e), here: present(e.meta, e.turns, notedIn(e.meta, e.turns.at(-1)?.text || '')), canUndo: store.canUndo(e), recovered: e.recovered || null, pics: Object.fromEntries(store.pics(e)), painting: [...(e.painting || [])], picError: e.picError || null , picCode: !!e.picCode});
 const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
 const fail = (res, code, msg) => send(res, code, { error: msg });
 function body(req, limit = 2e6) {
@@ -148,7 +152,7 @@ async function nearIn(e, text, signal) {
   try { return await closest(t => ai.meaning(MEANING_MODEL, t, limit), store.sl(e.dir, 'meaning.json'), [...chaptersOf(st).filter(c => c.closed).map(c => c.text), ...st.mem.events.map(x => x.text)], text); }
   catch (err) { if (!signal.aborted) say('Memory search by meaning was skipped this turn:', err.message); return undefined; }
 }
-async function runTurn(e, action, res, direct = null, keep = false, regen = false) {
+async function runTurn(e, action, res, direct = null, keep = false, regen = false, talk = null) {
   res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive' });
   const out = o => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(o)}\n\n`); };
   e.planning?.abort();   // a goal being thought up in the background waits, so the turn isn't held up
@@ -160,6 +164,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     store.pullEdits(e);
     if (!regen) store.beforeTurn(e);
     if (regen) {
+      if (e.turns.at(-1)?.talk) throw new Error('This turn is a talk, so it can\'t be written again. Undo it to talk again.');
       replaced = e.turns.at(-1); if (!replaced) throw new Error('There is no turn to regenerate yet.');
       const prev = e.turns.at(-2), prevSt = prev ? store.stateAt(e, prev) : clone(g.initial);
       if (!prevSt) throw new Error('This turn was saved before regenerating was possible, so it can\'t be regenerated. Undo is still available for recent turns.');
@@ -168,14 +173,15 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
       if (action === undefined) action = replaced.action;
       if (direct === undefined) { direct = replaced.direct; keep = replaced.keep; }
     }
+    if (!talk && !regen && talkOf(e)) throw new Error(`You are still talking with ${e.talk.name}. Finish or drop that talk first.`);
     if (g.st.ended && (action || direct)) throw new Error('This story has ended. Choose Keep playing to go on.');
     if (!action && !direct && e.turns.length) throw new Error('Type an action, a direction for the story, or both.');
     if (direct && keep) addPlot(g.st, direct, e.turns.length ? e.turns.at(-1).n + 1 : 0);
     const n = e.turns.length ? e.turns.at(-1).n + 1 : 0;
     let ev = null;
     // Someone in the story may act on their own goal this turn. Not when the player directs the story.
-    const move = action && !direct ? whoActs(g.st, n) : null;
-    const near = await nearIn(e, [action, direct].filter(Boolean).join(' '), ac.signal); if (ac.signal.aborted) throw stopped();
+    const move = action && !direct && !talk ? whoActs(g.st, n) : null;
+    const near = talk ? undefined : await nearIn(e, [action, direct].filter(Boolean).join(' '), ac.signal); if (ac.signal.aborted) throw stopped();
     // Check that the turn fits before anything is asked of the AI, so a direction that's too long is caught at once.
     const passage = cut => narratePrompt(g, e.turns, action, ev || { verdict: 'trivial', outcome: 'trivial' }, { ...cfg.memory, near, move, cut }, direct), full = ai.room?.(storyRoom(g, cfg.ai)); let room = full;
     if (room && !(g.world.resumeText && !action && !direct && !e.turns.length)) {
@@ -184,19 +190,21 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
       const f = fit(passage, room); if (f.over > 0) throw tooLong(f.over, direct);
     }
     let left = null;
-    if (action && !rollsOn(g)) { ev = { verdict: 'free', outcome: 'free', reason: '' }; out({ type: 'judge', ev }); }
+    if (talk) ev = null;   // nothing was attempted, so nothing is judged
+    else if (action && !rollsOn(g)) { ev = { verdict: 'free', outcome: 'free', reason: '' }; out({ type: 'judge', ev }); }
     else if (action) {
       out({ type: 'status', text: 'Judging your action…' });
       const { got } = await sendFitted(cut => judgePrompt(g, e.turns, action, { ...cfg.memory, near, goals: false, cut }, direct), ai.room?.(300), p => ai.json(p, ac.signal, { model: cfg.ai.helperModel || undefined, whole: true, form: judgeForm(Object.keys(skillsOf(g))) }));
       ev = resolve(g, got);
       out({ type: 'judge', ev });
     }
-    out({ type: 'status', text: 'The storyteller is writing…' });
+    if (!talk) out({ type: 'status', text: 'The storyteller is writing…' });
     // A world built from a story that starts where the story stops opens with the story's own
     // last passage, word for word, so play picks up exactly where the uploaded text ends.
     const resume = !action && !direct && !e.turns.length && g.world.resumeText;
     let text;
-    if (resume) { text = g.world.resumeText; out({ type: 'text', text }); }
+    if (talk) text = talkText(g, talk.name, talk.lines, normNarrator(g.st.narrator, g.world).person);
+    else if (resume) { text = g.world.resumeText; out({ type: 'text', text }); }
     else {
       const maxTokens = storyTokens(g, cfg.ai); let tries = 0;
       const write = onText => { if (tries++) out({ type: 'status', text: 'That was repeating itself. Writing it again…' }); return sendFitted(passage, room, p => ai.stream(p, onText, ac.signal, { maxTokens })).then(r => { left = r.cut; return r.got; }); };
@@ -208,8 +216,8 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     out({ type: 'status', text: 'Updating memory…' });
     let j = null; try { j = (await sendFitted(cut => statePrompt(g, action, ev, text, direct, steerOf(e.turns), cut), ai.room?.(800), p => ai.json(p, ac.signal, { whole: true, form: stateForm(g, factCount(g, text), ev) }))).got; } catch (err) { if (ac.signal.aborted) throw stopped(); say('Record keeper failed, keeping the story without changes:', err.message); }
     if (ac.signal.aborted) throw stopped();
-    const turn = { n, action: action || null, direct: direct || null, keep: !!(direct && keep), ev, text, ch: null, at: Date.now(), ...(resume ? { resumed: true } : {}) };
-    turn.ch = applyState(g, j, n, text, ev, [action, direct].filter(Boolean).join('\n')); g.st.turn = n;
+    const turn = { n, action: action || null, direct: direct || null, keep: !!(direct && keep), ev, text, ch: null, at: Date.now(), ...(resume ? { resumed: true } : {}), ...(talk ? { talk: talk.name } : {}) };
+    turn.ch = applyState(g, j, n, text, ev, [action, direct, ...(talk?.lines || []).filter(x => x.me).map(x => x.text)].filter(Boolean).join('\n')); g.st.turn = n;
     if (move) { spend(g.st, move.name, n); turn.move = { name: move.name, want: move.want, next: move.next }; }
     if (g.st.needGoal) {
       out({ type: 'status', text: 'Goal reached. Choosing the next one…' });
@@ -225,7 +233,7 @@ async function runTurn(e, action, res, direct = null, keep = false, regen = fals
     if (j && typeof j.secret === 'string' && j.secret.trim()) turn.secret = j.secret.trim().slice(0, 600);
     if (direct) { const lg = g.st.mem.events.findLast(x => x.n === n); if (lg) lg.direct = direct; }
     if (replaced) turn.versions = [...(replaced.versions || []), versionOf(replaced)].slice(-5);
-    store.commitTurn(e, turn); committed = true;
+    store.commitTurn(e, turn); committed = true; if (talk) keepTalk(e, null);
     if (left?.focus != null) say(`Turn ${n} was long, so some older memory was left out of it to fit what the model can read (numCtx ${cfg.ai.numCtx || 8192}).`);
     out({ type: 'done', ...pub(e), turn, ...(room !== full ? { note: 'There was a lot to read this turn, so this passage had to be kept short. Shorter directions or storyteller notes leave more room for the story.' } : cutsPlot(g, left) ? { note: 'This turn was very long, so the storyteller only read the start of your longest standing directions. Shorten them to have them followed in full.' } : {}) });
   } catch (err) {
@@ -588,6 +596,23 @@ const server = http.createServer(async (req, res) => {
       }
       if (p[2] === 'version' && M === 'POST') { useVersion(e, +(await body(req)).k); return send(res, 200, pub(e)); }
       if (p[2] === 'edit' && M === 'POST') { const b = await body(req); store.editTurn(e, +b.n, b.text); return send(res, 200, pub(e)); }
+      // Talking to someone in the scene. say adds a line and gets an answer, end makes the talk a turn, drop forgets it.
+      if (p[2] === 'talk' && M === 'POST') {
+        const b = await body(req); if (e.busy) return fail(res, 409, 'Wait for the turn to finish.');
+        const cur = talkOf(e);
+        if (b.drop) { keepTalk(e, null); return send(res, 200, pub(e)); }
+        if (b.end) { if (!cur) return fail(res, 400, 'There is no talk to finish.'); return runTurn(e, `I talk with ${cur.name}.`, res, null, false, false, cur); }
+        const say1 = String(b.say || '').replace(/\s+/g, ' ').trim().slice(0, 400), name = cur?.name || String(b.name || ''); if (!say1) return fail(res, 400, 'Say something first.');
+        if (!cur && !present(e.meta, e.turns, notedIn(e.meta, e.turns.at(-1)?.text || '')).includes(name)) return fail(res, 400, `${name || 'That person'} isn't here to talk to.`);
+        const lines = [...(cur?.lines || []), { me: true, text: say1 }]; if (lines.filter(x => x.me).length > MOST_SAID) return fail(res, 400, 'This talk has gone on for a while. Leave it now, and talk again after.');
+        const ac = new AbortController(); let done = false; res.on('close', () => { if (!done) ac.abort(); }); e.planning?.abort(); e.busy = true;
+        try {
+          const { got } = await sendFitted(cut => talkPrompt(e.meta, e.turns, name, lines, cut), ai.room?.(220), x => ai.stream(x, () => {}, ac.signal, { maxTokens: 220 }));
+          const text = cleanAnswer(e.meta, name, got); if (!text) return fail(res, 500, `${name} gave no answer. Try again.`);
+          keepTalk(e, { name, after: e.turns.at(-1)?.n ?? -1, lines: [...lines, { text }] });
+          return send(res, 200, { talk: e.talk, left: MOST_SAID - lines.filter(x => x.me).length });
+        } finally { done = true; e.busy = false; if (e.pending) { e.pending = false; store.onExternal(e.dir); } }
+      }
       // "That's not right": what this turn put in the records, and corrections to it.
       if (p[2] === 'records' && M === 'GET') { const t = e.turns.find(x => x.n === +p[3]); return t ? send(res, 200, { list: turnRecords(e.meta.st, t, e.meta.st.hideObj && !e.meta.st.ended), summed: t.n <= (e.meta.st.sumThrough ?? -1) }) : fail(res, 404, 'That turn was not found.'); }
       if (p[2] === 'records' && M === 'POST') { const b = await body(req); store.correct(e, +p[3], (states, t) => correctTurn(states, t, b.fixes, b.item)); return send(res, 200, pub(e)); }
