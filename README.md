@@ -308,6 +308,10 @@ Up to six characters you have met more than once get a goal, a next step and som
 
 Goals are secret. Turn on Storyteller mode to see and edit them in the Memory panel, or to switch them off for a story. New goals are thought up after a turn, while you read.
 
+### Talk to a character
+
+When a person is in the scene, **Talk to** appears beside the suggested actions. Type what you say, and put a gesture between stars, like `*I lean closer*`. A talk can have up to 14 of your lines. **Leave and save as a turn** makes it one turn of the story; **Drop this talk** forgets it. A talk can't be regenerated, but you can undo it.
+
 ### Stakes
 
 Pick **Gentle**, **Fair** or **Harsh** when you start a story, or change it later in the character panel. Gentle: health never drops below 1 and nothing is lost for good. Fair: the storyteller decides, as it always did. Harsh: a failed roll can leave an injury, a debt, a grudge or a loss that lasts. Storyloom keeps that list, up to eight, reminds the storyteller of it every turn, and shows what would end each one.
@@ -354,6 +358,7 @@ Set `"backend": "demo"` in `config.json` to check that everything works. The sto
 - `lib/engine.js`: rules, prompts, dice and memory paging
 - `TERMS.md`, `lib/terms.js`: the disclaimer and waiver, and the check that it was agreed to
 - `lib/records.js`: the form the record keeper fills in, the checks before saving, and correcting a turn
+- `lib/talk.js`: talking to one of the story's characters
 - `lib/stakes.js`: gentle, fair and harsh stories, and lasting costs
 - `lib/goals.js`: what the story's characters want, and who acts next
 - `lib/chapters.js`, `lib/meaning.js`: the longer memory: chapters, choosing events, and the optional search by meaning
