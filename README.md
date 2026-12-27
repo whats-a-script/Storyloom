@@ -299,6 +299,10 @@ Up to six characters you have met more than once get a goal, a next step and som
 
 Goals are secret. Turn on Storyteller mode to see and edit them in the Memory panel, or to switch them off for a story. New goals are thought up after a turn, while you read.
 
+### Stakes
+
+Pick **Gentle**, **Fair** or **Harsh** when you start a story, or change it later in the character panel. Gentle: health never drops below 1 and nothing is lost for good. Fair: the storyteller decides, as it always did. Harsh: a failed roll can leave an injury, a debt, a grudge or a loss that lasts. Storyloom keeps that list, up to eight, reminds the storyteller of it every turn, and shows what would end each one.
+
 ### Changes that stick
 
 - **Your character:** the character panel shows who your character is now. When something about them changes for good, such as a new body, a pregnancy, a scar or a job, Storyloom adds it by itself, crosses out what it replaced and lists both under the turn. A new name counts when you type it yourself.
@@ -345,6 +349,7 @@ Every push that changes `installer/` builds and tests both installers on GitHub,
 - `lib/engine.js`: rules, prompts, dice and memory paging
 - `TERMS.md`, `lib/terms.js`: the disclaimer and waiver, and the check that it was agreed to
 - `lib/records.js`: the form the record keeper fills in, the checks before saving, and correcting a turn
+- `lib/stakes.js`: gentle, fair and harsh stories, and lasting costs
 - `lib/goals.js`: what the story's characters want, and who acts next
 - `lib/chapters.js`, `lib/meaning.js`: the longer memory: chapters, choosing events, and the optional search by meaning
 - `lib/facts.js`: what is true about the hero and everything in the story
