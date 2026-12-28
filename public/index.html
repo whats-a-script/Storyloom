@@ -882,7 +882,7 @@ function announce(t){if(!t)return;$('#srFeed').innerHTML=`<p>Turn ${t.n}</p>${pa
 // One streamed turn: a new turn or a regenerated one. Cancel stops it and nothing is saved.
 async function streamTurn(path,body,{action,direct,keep,status}){
   if(busy||!game)return;
-  if(TTS.ok)speechSynthesis.cancel();
+  hush();
   const g=game;busy=true;lastErr=null;errLong=false;turnNote='';viewN=null;renderFeed();
   $('#pending').innerHTML=`${dirHTML(direct,keep)}${action?`<div class="you">${esc(action)}</div>`:''}<div id="pCheck"></div><div class="narr" id="pNarr"></div><div class="status" id="pStat" role="status"><span class="spin"></span><span>${status}</span></div>`;
   toBottom();
@@ -944,7 +944,7 @@ $('#feed').addEventListener('click',async e=>{
     modal(`<h2>Edit turn ${n}</h2><p class="small muted" style="margin:0">The storyteller will treat your text as what happened. The old text is kept with the turn.</p><textarea id="etT" rows="12">${esc(t.text)}</textarea><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="etS">Save</button></div>`);
     $('#etS').onclick=async()=>{const text=$('#etT').value.trim();if(!text)return;closeModal();try{take(await api(`/api/games/${encodeURIComponent(game.id)}/edit`,{method:'POST',body:{n,text}}));renderFeed()}catch(err){errBox(err.message)}}}
 });
-$('#pHome').onclick=()=>{if(TTS.ok)speechSynthesis.cancel();closePanel();goStart()};
+$('#pHome').onclick=()=>{hush();closePanel();goStart()};
 
 /* ---------- panel ---------- */
 async function mem(body){try{take(await api(`/api/games/${encodeURIComponent(game.id)}/memory`,{method:'POST',body}));renderFeed();renderPanel()}catch(e){errBox(e.message)}}
@@ -1055,31 +1055,61 @@ function editNote(name){
 
 /* ---------- narrator ---------- */
 function narOpts(sel){return Object.entries(narrs).map(([k,v])=>`<option value="${esc(k)}" ${k===sel?'selected':''}>${esc(v)}</option>`).join('')}
-// Read-aloud uses the device's built-in speech, so it works offline on PC and phone.
+// Read-aloud uses the device's built-in speech, or the natural voice when it's downloaded to the computer that runs Storyloom.
 const TTS={ok:'speechSynthesis' in window&&'SpeechSynthesisUtterance' in window,unlocked:false,last:''};
 const ttsVoices=()=>TTS.ok?speechSynthesis.getVoices():[];
 function pickVoice(){const v=ttsVoices();return v.find(x=>x.voiceURI===prefs.voice)||v.find(x=>x.default)||v.find(x=>/^en/i.test(x.lang))||v[0]||null}
 function chunks(t){const out=[];let cur='';for(const s of String(t||'').replace(/\s+/g,' ').match(/[^.!?…]+[.!?…]+["'”’)]*|\S[^.!?…]*$/g)||[]){if((cur+s).length>220&&cur){out.push(cur.trim());cur=''}cur+=s}if(cur.trim())out.push(cur.trim());return out}
+const NAT='natural:',QUIET='data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==';
+const natName=()=>info?.voice?.ready&&String(prefs.voice||'').startsWith(NAT)?prefs.voice.slice(NAT.length):'',canRead=()=>TTS.ok||!!info?.voice?.ready;
+const natEl=new Audio();let nat=null;   // the passage being read with the natural voice
+const natPart=(text,voice)=>fetch('/api/voice/say',{method:'POST',headers:{'content-type':'application/json','x-storyloom-key':KEY},body:JSON.stringify({text,voice})}).then(async r=>{if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'The natural voice stopped.');return URL.createObjectURL(await r.blob())});
+// The first piece is short, so reading starts soon. Each next piece is made while the one before it plays.
+function natChunks(t){const out=[];for(const c of chunks(t))for(const x of c.match(/[\s\S]{1,600}(?=\s|$)|[\s\S]{1,600}/g))out.push(x.trim());const f=out[0]?.match(/^.+?[.!?…]+["'”’)]*(?=\s)/);if(f&&f[0].length<out[0].length){out.splice(0,1,f[0],out[0].slice(f[0].length).trim())}return out.filter(x=>/[\p{L}\p{N}]/u.test(x))}
+async function natSpeak(text,voice){
+  const me=nat={paused:false,on:false},parts=natChunks(text),made=[],need=i=>i<parts.length&&(made[i]||=natPart(parts[i],voice),made[i].catch(()=>{}));updBar();
+  try{for(let i=0;i<parts.length;i++){need(i);const url=await made[i];need(i+1);if(nat!==me){URL.revokeObjectURL(url);return}
+    natEl.src=url;natEl.playbackRate=+prefs.rate||1;me.on=true;
+    const done=new Promise((ok,no)=>{natEl.onended=ok;natEl.onerror=()=>no(new Error('The sound could not be played.'));me.stop=ok});if(!me.paused)await natEl.play();updBar();await done;URL.revokeObjectURL(url);if(nat!==me)return}
+  }catch(err){if(nat!==me)return;nat=null;natNote=err.name==='NotAllowedError'?'Tap Play to start reading':err.message;updBar();return}
+  finally{for(const m of made)m?.then(u=>{if(nat!==me)URL.revokeObjectURL(u)}).catch(()=>{})}
+  nat=null;updBar();
+}
+let natNote='';
+function hush(){if(TTS.ok)speechSynthesis.cancel();if(nat){const n=nat;nat=null;natEl.pause();n.stop?.()}natNote=''}
 function speak(text,force){
-  if(!TTS.ok||(!prefs.read&&!force)||!text)return;
-  TTS.last=text;speechSynthesis.cancel();
+  if(!canRead()||(!prefs.read&&!force)||!text)return;
+  TTS.last=text;hush();
+  if(natName())return void natSpeak(text,natName());
+  if(!TTS.ok)return;
   const v=pickVoice(),parts=chunks(text);
   parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p);if(v){u.voice=v;u.lang=v.lang}u.rate=+prefs.rate||1;u.onstart=updBar;if(i===parts.length-1){u.onend=updBar;u.onerror=updBar}speechSynthesis.speak(u)});
   updBar();setTimeout(updBar,300);
 }
 function updBar(){
-  const b=$('#nBar');if(!b)return;b.hidden=!(TTS.ok&&prefs.read);if(b.hidden)return;
-  const on=speechSynthesis.speaking,paused=speechSynthesis.paused;
-  $('#nLbl').textContent=!on?'Narrator ready':paused?'Narrator paused':'Narrator reading';
+  const b=$('#nBar');if(!b)return;b.hidden=!(canRead()&&prefs.read);if(b.hidden)return;
+  const on=!!nat||TTS.ok&&speechSynthesis.speaking,paused=nat?nat.paused:TTS.ok&&speechSynthesis.paused;
+  $('#nLbl').textContent=!on?natNote||'Narrator ready':paused?'Narrator paused':nat&&!nat.on?'Narrator getting ready':'Narrator reading';
   $('#nPlay').textContent=on&&!paused?'Pause':'Play';$('#nPlay').disabled=!on&&!TTS.last&&!turns.length;$('#nSkip').disabled=!on;
 }
-$('#nPlay').onclick=()=>{if(!TTS.ok)return;if(speechSynthesis.speaking&&!speechSynthesis.paused)speechSynthesis.pause();else if(speechSynthesis.paused)speechSynthesis.resume();else speak(TTS.last||turns.at(-1)?.text,true);setTimeout(updBar,100)};
-$('#nSkip').onclick=()=>{if(TTS.ok)speechSynthesis.cancel();setTimeout(updBar,100)};
+$('#nPlay').onclick=()=>{if(!canRead())return;if(nat){nat.paused=!nat.paused;if(nat.paused)natEl.pause();else if(nat.on)natEl.play().catch(()=>{})}else if(TTS.ok&&speechSynthesis.speaking&&!speechSynthesis.paused)speechSynthesis.pause();else if(TTS.ok&&speechSynthesis.paused)speechSynthesis.resume();else speak(TTS.last||turns.at(-1)?.text,true);setTimeout(updBar,100)};
+$('#nSkip').onclick=()=>{hush();setTimeout(updBar,100)};
 $('#nAgain').onclick=()=>speak(turns.at(-1)?.text,true);
-if(TTS.ok){speechSynthesis.onvoiceschanged=()=>{const sel=$('#vVoice');if(sel&&!sel.options.length)fillVoices(sel)};setInterval(()=>{if(prefs.read&&!$('#play').hidden)updBar()},1000)}
-// Phones only allow speech after a tap, so the first tap quietly unlocks it.
-document.addEventListener('pointerdown',()=>{if(TTS.ok&&prefs.read&&!TTS.unlocked){TTS.unlocked=true;const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}},true);
-function fillVoices(sel){const v=ttsVoices(),cur=pickVoice();sel.innerHTML=v.map(x=>`<option value="${esc(x.voiceURI)}" ${cur&&x.voiceURI===cur.voiceURI?'selected':''}>${esc(x.name)} (${esc(x.lang)})</option>`).join('')||'<option value="">Default voice</option>'}
+if(TTS.ok)speechSynthesis.onvoiceschanged=()=>{const sel=$('#vVoice');if(sel&&!sel.querySelector('.dev'))fillVoices(sel)};
+setInterval(()=>{if(prefs.read&&!$('#play').hidden)updBar()},1000);
+// Phones only allow sound after a tap, so the first tap quietly unlocks it.
+document.addEventListener('pointerdown',()=>{if(!canRead()||!prefs.read||TTS.unlocked)return;TTS.unlocked=true;if(TTS.ok){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}if(natName()&&!nat){natEl.src=QUIET;natEl.play().catch(()=>{})}},true);
+function fillVoices(sel){const v=ttsVoices(),cur=natName()?null:pickVoice(),n=info?.voice?.ready?Object.entries(info.voice.voices):[];
+  const dev=v.map(x=>`<option class="dev" value="${esc(x.voiceURI)}" ${cur&&x.voiceURI===cur.voiceURI?'selected':''}>${esc(x.name)} (${esc(x.lang)})</option>`).join('')||(TTS.ok?'<option class="dev" value="">Default voice</option>':'');
+  sel.innerHTML=n.length?`<optgroup label="Natural voices">${n.map(([k,l])=>`<option value="${NAT+k}" ${natName()===k?'selected':''}>${esc(l)}</option>`).join('')}</optgroup>${dev?`<optgroup label="Voices of this device">${dev}</optgroup>`:''}`:dev}
+// The download of the natural voice: offer, progress, remove.
+function natBox(){const el=$('#vNat'),v=info?.voice;if(!el||!v)return;const d=v.downloading;
+  el.innerHTML=d?`<span class="small" role="status">Downloading the natural voice, ${d.percent}%. You can close this and keep playing.</span><button class="btn sm" id="vNatX" type="button">Stop the download</button>`
+   :v.ready?`<span class="small muted">The natural voices are on this computer. They work offline.</span><button class="btn sm" id="vNatX" type="button">Remove them</button>`
+   :`<span class="small muted">A more natural voice can run on the computer that runs Storyloom, free and offline once it's there. It's a download of about ${v.size} MB, and it works best with stories in English.</span>${v.error?`<span class="small" role="alert">${esc(v.error)}</span>`:''}<button class="btn sm" id="vNatX" type="button">Get the natural voice</button>`;
+  $('#vNatX').onclick=async()=>{$('#vNatX').disabled=true;if(v.ready)hush();try{info.voice=(await api('/api/voice/'+(d?'cancel':v.ready?'remove':'install'),{method:'POST',body:{}})).voice}catch(err){info.voice={...info.voice,error:err.message}}natBox();if($('#vVoice'))fillVoices($('#vVoice'))};
+}
+function natNews(v){const was=info?.voice?.ready;if(!info)return;info.voice=v;if(v.ready&&!was&&!natName()){prefs.voice=NAT+'af_heart';savePrefs()}natBox();if(was!==v.ready&&$('#vVoice'))fillVoices($('#vVoice'));updBar()}
 // This story's stats as the game uses them: skills in play (with trigger changes), and what's on or off.
 function statsV(g){const s=g.st.stats||{},base=s.skills||g.char.skills,off=s.off||[];return{die:[20,24].includes(+s.die)?+s.die:[20,24].includes(+g.world.die)?+g.world.die:24,rolls:s.rolls!==false,health:s.health!==false,base,off,trackedOff:s.trackedOff||[],skills:Object.entries(base).filter(([k])=>!off.includes(k)).map(([k,v])=>[k,Math.max(0,Math.min(5,v+(g.st.skillMod?.[k]||0)))])}}
 function statsBox(){
@@ -1145,16 +1175,18 @@ function narratorBox(){
   <div><label for="vNote">Extra note for the narrator</label><input type="text" id="vNote" maxlength="300" value="${esc(n.custom||'')}" placeholder="For example: more dialogue"></div>
   <span class="small muted">Saved with this story. It applies from the next passage.</span></div>
   <div class="icard" style="padding:12px;display:grid;gap:12px"><b>Read aloud</b>
-  ${TTS.ok?`<label class="switch"><input type="checkbox" id="vRead" ${prefs.read?'checked':''}> Read each new passage aloud</label>
+  ${canRead()?`<label class="switch"><input type="checkbox" id="vRead" ${prefs.read?'checked':''}> Read each new passage aloud</label>
   <div><label for="vVoice">Voice</label><select id="vVoice"></select></div>
   <div><label for="vRate">Speed <span id="vRateV">${(+prefs.rate||1).toFixed(1)}x</span></label><input type="range" id="vRate" min="0.6" max="1.6" step="0.1" value="${+prefs.rate||1}" style="width:100%"></div>
   <div class="row"><button class="btn sm" id="vTest">Test the voice</button></div>
-  <span class="small muted">Uses the voices built into this device, so it works offline. This setting is kept on this device.</span>`:`<span class="muted">This browser has no built-in speech, so read-aloud isn't available here.</span>`}</div>
+  <span class="small muted">The voices built into this device work offline. These settings are kept on this device.</span>`:`<span class="muted">This browser has no built-in speech.</span>`}
+  <div id="vNat" style="display:grid;gap:8px;justify-items:start;border-top:1px solid var(--line);padding-top:12px"></div></div>
   <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="vSave">Save</button></div>`);
-  if(TTS.ok){fillVoices($('#vVoice'));$('#vRate').oninput=e=>$('#vRateV').textContent=(+e.target.value).toFixed(1)+'x';
+  natBox();
+  if(canRead()){fillVoices($('#vVoice'));$('#vRate').oninput=e=>$('#vRateV').textContent=(+e.target.value).toFixed(1)+'x';
     $('#vTest').onclick=()=>{prefs.voice=$('#vVoice').value||prefs.voice;prefs.rate=+$('#vRate').value;speak(turns.at(-1)?.text?chunks(turns.at(-1).text)[0]:'The story begins.',true)}}
   $('#vSave').onclick=async()=>{
-    if(TTS.ok){prefs.read=$('#vRead').checked;prefs.voice=$('#vVoice').value||prefs.voice;prefs.rate=+$('#vRate').value;savePrefs();if(!prefs.read)speechSynthesis.cancel()}
+    if($('#vRead')){prefs.read=$('#vRead').checked;prefs.voice=$('#vVoice').value||prefs.voice;prefs.rate=+$('#vRate').value;savePrefs();if(!prefs.read)hush()}
     const nb={op:'narrator',style:$('#vNar').value,person:$('#vPer').value,custom:$('#vNote').value.trim(),length:$('#vLen').value};
     closeModal();
     if(nb.style!==n.style||nb.person!==n.person||nb.custom!==(n.custom||''))await mem(nb);else updBar();
@@ -1228,7 +1260,7 @@ function openMenu(inStory){
   ['model','scanModel','helperModel'].forEach(k=>{const el=$('#md_'+k);if(el)el.onchange=async()=>{try{const r=await api('/api/settings',{method:'POST',body:{models:{[k]:el.value}}});info.models=r.models;info.model=r.models.model;$('#mdS').textContent='Saved. The next turn uses it.'}catch(e){$('#mdS').textContent=e.message}}});
   if(!inStory)return;
   $('#mBackups').onclick=()=>showBackups(game.id);$('#mNar').onclick=narratorBox;$('#mNotes').onclick=notesBox;$('#mExport').onclick=exportBox;$('#mNotion').onclick=()=>notionBox();
-  $('#mOngoing').onclick=()=>{closeModal();if(TTS.ok)speechSynthesis.cancel();closePanel();goLoad()};
+  $('#mOngoing').onclick=()=>{closeModal();hush();closePanel();goLoad()};
   $('#mSave').onclick=()=>{modal(`<h2>Save game</h2><p class="small muted" style="margin:0">A named save keeps this point in the story for good. Rolling backups are kept too.</p><div><label for="svN">Name</label><input type="text" id="svN" maxlength="60" value="Turn ${game.st.turn}"></div><span class="small muted" id="svS" role="status"></span><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="svGo">Save</button></div>`);
     $('#svGo').onclick=async()=>{try{await api(`/api/games/${encodeURIComponent(game.id)}/save`,{method:'POST',body:{name:$('#svN').value}});$('#svS').textContent='Saved. Find it under Load a save.';$('#svGo').disabled=true}catch(e){$('#svS').textContent=e.message}}};
   $('#mRestart').onclick=()=>confirmBox('Restart this adventure?','The story starts over with the same character. A backup of the current story is saved first.','Restart',async()=>{try{take(await api(`/api/games/${encodeURIComponent(game.id)}/restart`,{method:'POST'}));lastErr=null;renderFeed();renderPanel();runTurn(null)}catch(e){errBox(e.message)}});
@@ -1297,7 +1329,7 @@ async function notionBox(msg=''){
 /* ---------- live updates from the server ---------- */
 try{
   const es=new EventSource('/api/events?key='+encodeURIComponent(KEY));
-  es.onmessage=async ev=>{const d=JSON.parse(ev.data);if(d.type==='update'){info.update=d.update;$('#upNote').innerHTML=upNoteHTML();return}if(d.type==='scan'){if(d.removed){scanJobs=scanJobs.filter(x=>x.id!==d.removed);renderScans();return}const prev=upsertScan(d.job);if(d.job.world&&(!prev||prev.world?.at!==d.job.world.at)&&!$('#home').hidden&&$('#modal')?.hidden!==false)reload();return}if((d.type==='memory'||d.type==='picture')&&game&&d.gameId===game.id&&!busy){try{take(await api('/api/games/'+encodeURIComponent(game.id)));renderFeed();renderPanel()}catch{}}};
+  es.onmessage=async ev=>{const d=JSON.parse(ev.data);if(d.type==='voice'){natNews(d.voice);return}if(d.type==='update'){info.update=d.update;$('#upNote').innerHTML=upNoteHTML();return}if(d.type==='scan'){if(d.removed){scanJobs=scanJobs.filter(x=>x.id!==d.removed);renderScans();return}const prev=upsertScan(d.job);if(d.job.world&&(!prev||prev.world?.at!==d.job.world.at)&&!$('#home').hidden&&$('#modal')?.hidden!==false)reload();return}if((d.type==='memory'||d.type==='picture')&&game&&d.gameId===game.id&&!busy){try{take(await api('/api/games/'+encodeURIComponent(game.id)));renderFeed();renderPanel()}catch{}}};
 }catch{}
 
 reload();loadScans();
