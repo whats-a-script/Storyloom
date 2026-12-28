@@ -26,6 +26,7 @@ import { fit, sendFitted, tokensIn } from './lib/fit.js';
 import { Store, unTurn } from './lib/store.js';
 import { createUpdater } from './lib/updater.js';
 import { readTerms } from './lib/terms.js';
+import { createVoice, MOST_READ } from './lib/voice.js';
 import { createNotion, storyPages, TOKEN_PAGE } from './lib/notion.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -84,6 +85,8 @@ async function smallModel() {
 }
 const clients = new Set();
 const push = o => { for (const c of clients) c.write(`data: ${JSON.stringify(o)}\n\n`); };
+// The natural reading voice is a download the player asks for. It's kept beside config.json.
+const voice = createVoice(path.join(path.dirname(path.resolve(cfgFile)), 'voice'), { log: m => say(m), changed: v => push({ type: 'voice', voice: v }) });
 const store = new Store(cfg, { log: m => say(m), memory: id => push({ type: 'memory', gameId: id }) });
 store.seedWorlds();
 const watching = store.watch();
@@ -465,7 +468,7 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => { clearInterval(ping); clients.delete(res); }); return;
     }
     if (p[0] === 'state' && M === 'GET') {
-      return send(res, 200, { info: { agreed: mayPlay(), meaning: ai.meaning ? meaning : null, backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: await imagesInfo(), version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
+      return send(res, 200, { info: { agreed: mayPlay(), voice: voice.status(), meaning: ai.meaning ? meaning : null, backend: ai.name, model: ai.model, ai: await ai.health(), gpu: ai.gpuShare ? await ai.gpuShare() : null, models: (cfg.ai.backend || 'ollama') === 'ollama' ? await modelInfo() : null, images: await imagesInfo(), version: updater.version(), update: updateInfo, updated: justUpdated, vault: cfg.vaultPath, folder: cfg.folder, obsidianVault: path.basename(cfg.vaultPath), watching }, worlds: store.worlds(), worldErrors: store.worldErrors, worldsFolder: store.worldDir, ideas: IDEAS, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([k, v]) => [k, v.label])), games: store.scan() });
     }
     if (p[0] === 'update') {
       if (!isLocal(req)) return fail(res, 403, 'Updates can only be started on the PC that runs Storyloom.');
@@ -479,6 +482,17 @@ const server = http.createServer(async (req, res) => {
         send(res, 200, { ...r, restart });
         if (restart) { say('Restarting with the new version...'); setTimeout(() => process.exit(75), 400); }
         return;
+      }
+    }
+    if (p[0] === 'voice') {
+      if (!p[1] && M === 'GET') return send(res, 200, { voice: voice.status() });
+      if (p[1] === 'say' && M === 'POST') {
+        const b = await body(req); if (typeof b.text !== 'string' || !b.text.trim() || b.text.length > MOST_READ) return fail(res, 400, 'Nothing to read, or too much for one go.');
+        const wav = await voice.read(b.text, b.voice); res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': wav.length, 'cache-control': 'no-store' }); return res.end(wav);
+      }
+      if (M === 'POST' && ['install', 'cancel', 'remove'].includes(p[1])) {
+        if (!isLocal(req)) return fail(res, 403, 'Do this on the computer that runs Storyloom.');
+        return send(res, 200, { voice: await voice[p[1]]() });
       }
     }
     if (p[0] === 'meaning' && M === 'GET') return send(res, 200, { meaning: ai.meaning ? meaning : null });

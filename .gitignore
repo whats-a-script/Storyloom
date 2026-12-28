@@ -7,6 +7,10 @@ config.json.bak
 vault/
 
 node_modules/
+
+# The natural reading voice, when you download it.
+voice/
+voice.new/
 *.log
 .DS_Store
 Thumbs.db
